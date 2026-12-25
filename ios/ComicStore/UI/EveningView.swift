@@ -1,0 +1,150 @@
+import SwiftUI
+
+/// After closing: the day as a comic page, then tomorrow.
+struct EveningView: View {
+    @Bindable var game: Game
+    enum Tab: String, CaseIterable { case page = "Today", order = "Order", build = "Store", john = "Gadgets" }
+    @State private var tab = Tab.page
+
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Evening of day \(game.s.day)").font(.body(18, .heavy)).foregroundStyle(Paint.navy)
+                Spacer()
+                PixelText("$\(game.s.cash - game.orderCost)", size: 2).padding(.horizontal, 10).frame(minHeight: 36).card(Paint.wall, drop: 2)
+            }
+            .padding(.horizontal, 18).padding(.top, 14).padding(.bottom, 10)
+            ScrollView {
+                Group {
+                    switch tab {
+                    case .page: ComicPage(game: game)
+                    case .order: OrderList(game: game)
+                    case .build: FeatureList(game: game)
+                    case .john: GadgetList(game: game)
+                    }
+                }
+                .frame(maxWidth: 560).padding(.horizontal, 16).padding(.vertical, 6).frame(maxWidth: .infinity)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            VStack(spacing: 11) {
+                HStack(spacing: 7) {
+                    ForEach(Tab.allCases, id: \.self) { t in
+                        Button { withAnimation(.spring(duration: 0.3)) { tab = t } } label: {
+                            Text(t.rawValue).overlay(alignment: .topTrailing) { if t == .john, Gadget.allCases.contains(where: game.canBuy) { Circle().fill(Paint.red).frame(width: 9, height: 9).offset(x: 10, y: -4) } }
+                        }
+                        .buttonStyle(ChunkyButton(fill: tab == t ? Paint.navy : Paint.paper, text: tab == t ? Paint.paper : Paint.navy, wide: true, size: 15))
+                        .accessibilityAddTraits(tab == t ? .isSelected : [])
+                    }
+                }
+                Button(game.orderCost > 0 ? "Order for $\(game.orderCost) and sleep" : "Good night") { game.sleep() }.buttonStyle(ChunkyButton(fill: Paint.gold, wide: true, size: 19))
+            }
+            .frame(maxWidth: 560).padding(.horizontal, 16).padding(.top, 10).padding(.bottom, 12)
+        }
+        .background(Paint.sky.opacity(0.97).ignoresSafeArea())
+    }
+}
+
+struct ComicPage: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 14) {
+            let r = game.report
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline) {
+                    PixelText("DAY \(game.s.day)", size: 1.7, big: true)
+                    Spacer()
+                    Text(title(r)).font(.body(15, .heavy)).foregroundStyle(Paint.navy).multilineTextAlignment(.trailing)
+                }
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 8), GridItem(.flexible(), spacing: 8)], spacing: 8) {
+                    ForEach(Array(game.page.enumerated()), id: \.element.id) { i, m in Panel(moment: m, left: i % 2 == 0) }
+                }
+            }
+            .padding(12).background(.white).overlay(Rectangle().strokeBorder(Paint.navy, lineWidth: 2.5))
+            VStack(spacing: 7) {
+                row("Visitors", "\(r.visitors)"); row("Sales", "$\(r.sales)"); row("Tips and level gifts", "$\(r.tips)"); row("Rent, power and wages", "-$\(Int(r.spent))")
+                Rectangle().fill(Paint.navy).frame(height: 2)
+                row("Left over", "$\(r.profit)", heavy: true)
+                row("Satisfaction", String(format: "%.1f of 10", r.mood)); row("Experience", "+\(r.xp)")
+            }
+            .padding(14).card(drop: 2.5)
+        }
+    }
+    private func row(_ a: String, _ b: String, heavy: Bool = false) -> some View {
+        HStack { Text(a).font(.body(16, heavy ? .heavy : .medium)); Spacer(); Text(b).font(.body(16, .heavy)).monospacedDigit() }.foregroundStyle(Paint.navy).accessibilityElement(children: .combine)
+    }
+    private func title(_ r: DayReport) -> String {
+        r.levels > 0 ? "A big day" : r.lost > 4 ? "Not enough hands" : r.mood >= 8 ? "Everybody's favorite place" : r.mood < 5 ? "One of those days" : r.sales > 300 ? "The till sings" : "Just a normal day"
+    }
+    struct Panel: View {
+        let moment: Moment, left: Bool
+        var body: some View {
+            VStack(spacing: 0) {
+                Text(moment.caption).font(.body(13, .bold)).foregroundStyle(Paint.navy).lineLimit(3).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    .frame(maxWidth: .infinity, minHeight: 50, alignment: .topLeading).padding(6).background(Paint.wall)
+                Rectangle().fill(Paint.navy).frame(height: 2)
+                GeometryReader { g in
+                    PixelImage(key: moment.id.uuidString, size: max(1.05, g.size.width / 132)) { moment.photo }.frame(width: g.size.width, height: g.size.height)
+                }
+                .aspectRatio(132 / 96, contentMode: .fit).clipped()
+                .overlay(alignment: left ? .bottomLeading : .bottomTrailing) {
+                    if let s = moment.shout { PixelText(s, size: 1.25, color: 0xffd84a, edge: 0xa8322a).rotationEffect(.degrees(left ? -5 : 5)).padding(7) }
+                }
+            }
+            .overlay(Rectangle().strokeBorder(Paint.navy, lineWidth: 2.5))
+        }
+    }
+}
+
+struct OrderList: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(game.openKinds) { k in
+                VStack(alignment: .leading, spacing: 9) {
+                    HStack(spacing: 8) {
+                        RoundedRectangle(cornerRadius: 4).fill(Color(hex: k.color)).frame(width: 16, height: 16).overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Paint.navy, lineWidth: 2))
+                        Text(k.name).font(.body(18, .heavy))
+                        Spacer()
+                        Text(hype(k)).font(.body(14, .heavy)).foregroundStyle(game.s.hype[k.rawValue] > 1.3 ? Paint.red : Paint.navy.opacity(0.8))
+                    }
+                    HStack {
+                        Text("On the shelf \(game.onShelf(k)), in the back \(game.s.inventory[k.rawValue])").font(.body(14, .medium)).fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 6)
+                        Button { game.changeOrder(k, -4) } label: { Image(systemName: "minus") }.buttonStyle(ChunkyButton()).disabled(game.s.order[k.rawValue] == 0).accessibilityLabel("Fewer \(k.name)")
+                        Text("\(game.s.order[k.rawValue])").font(.body(21, .heavy)).monospacedDigit().contentTransition(.numericText()).frame(minWidth: 38)
+                        Button { game.changeOrder(k, 4) } label: { Image(systemName: "plus") }.buttonStyle(ChunkyButton(fill: Paint.gold)).accessibilityLabel("More \(k.name)")
+                    }
+                }
+                .foregroundStyle(Paint.navy).padding(13).card(drop: 2.5)
+            }
+            Text("Each comic costs $3. The truck comes in the morning.").font(.body(15, .medium)).foregroundStyle(Paint.navy).padding(.top, 2).frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func hype(_ k: Kind) -> String { let h = game.s.hype[k.rawValue]; return h > 1.5 ? "Everybody wants it" : h > 1.12 ? "Going up" : h < 0.8 ? "Out of fashion" : "Steady" }
+}
+
+struct FeatureList: View {
+    let game: Game
+    var body: some View {
+        VStack(spacing: 10) {
+            ForEach(Feature.allCases.sorted { $0.level < $1.level }) { f in
+                let n = game.stars(f), top = f == .cashier || f == .shelf2 ? 1 : 3, open = game.level >= f.level, price = f.price(star: n + 1)
+                HStack(spacing: 10) {
+                    VStack(alignment: .leading, spacing: 3) {
+                        HStack(spacing: 7) {
+                            Text(f.name).font(.body(18, .heavy))
+                            if n > 0, top > 1 { HStack(spacing: 1) { ForEach(0..<3, id: \.self) { i in Image(systemName: i < n ? "star.fill" : "star").font(.system(size: 12, weight: .bold)).foregroundStyle(Paint.gold) } }.accessibilityLabel("\(n) of 3 stars") }
+                        }
+                        Text(f.text).font(.body(14, .medium)).fixedSize(horizontal: false, vertical: true)
+                        if f.perMinute > 0 { Text("$\(f.cost(stars: max(1, n)), specifier: "%.0f") a minute\(f.hasSwitch ? " while it is on" : "")").font(.body(13, .bold)).foregroundStyle(Paint.navy.opacity(0.8)) }
+                    }
+                    Spacer(minLength: 6)
+                    if !open { Text("Level \(f.level)").font(.body(15, .heavy)) }
+                    else if n >= top { Text(f == .cashier ? "Hired" : "Done").font(.body(15, .heavy)).foregroundStyle(Paint.green) }
+                    else { Button("$\(price)") { game.buy(f) }.buttonStyle(ChunkyButton(fill: Paint.gold)).disabled(game.s.cash - game.orderCost < price).accessibilityLabel("Buy \(f.name) for \(price) dollars") }
+                }
+                .foregroundStyle(Paint.navy).padding(13).card(open ? Paint.paper : Paint.soft, drop: 2.5).opacity(open ? 1 : 0.75)
+            }
+        }
+    }
+}

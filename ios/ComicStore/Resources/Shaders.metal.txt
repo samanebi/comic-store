@@ -1,0 +1,182 @@
+#include <metal_stdlib>
+using namespace metal;
+
+// Every store pixel is a small tile with slightly round corners.
+// Where colours meet, the corner of the odd one out is really cut off and its neighbours flow in,
+// so outlines read as soft little steps. Inside a flat colour only a faint notch shows where four tiles meet.
+
+struct Uniforms {
+    float2 view;        // drawable size in device pixels
+    float2 cam;         // store pixel at the top left
+    float  scale;       // device pixels per store pixel
+    float  radius;      // corner radius, in store pixels
+    float  seam;        // how strongly the notches show
+    float  time;
+    float4 sky;
+    float4 outside;     // light on the street
+    float4 inside;      // light in the store
+    float4 place;       // c0, r0, ox, oy
+    float4 place2;      // g, unused
+    float4 glowA;       // how strongly each tappable place lights up
+    float4 glowB;
+};
+
+struct Instance {
+    float4 rect;        // store pixels: x, y, w, h
+    float4 uv;          // atlas texels: x, y, w, h
+    float4 color;       // tint, alpha
+    float4 extra;       // depth, kind, a, b
+};
+
+struct VOut {
+    float4 pos [[position]];
+    float2 st;
+    float2 local;
+    uint   id [[flat]];
+};
+
+constant float2 taps[4] = { float2(-0.125, -0.375), float2(0.375, -0.125), float2(-0.375, 0.125), float2(0.125, 0.375) };
+
+static inline float differ(float4 a, float4 b) { float4 d = abs(a - b); return smoothstep(0.03, 0.12, max(max(d.r, d.g), max(d.b, d.a))); }
+
+struct Corner { float out; int2 s; };
+static inline Corner corner(float2 f, float r, float px) {
+    float2 q = max(abs(f) - (0.5 - r), 0.0);
+    float d = length(q) - r;
+    return { (q.x > 0 && q.y > 0) ? clamp(0.5 + d / px, 0.0, 1.0) : 0.0, int2(f.x < 0 ? -1 : 1, f.y < 0 ? -1 : 1) };
+}
+
+static inline float4 fetch(texture2d<float> t, int2 i, int2 lo, int2 hi) { return any(i < lo) || any(i >= hi) ? float4(0) : t.read(uint2(i)); }
+
+static float4 tile(texture2d<float> t, float2 p, int2 lo, int2 hi, float r, float seam, float px, thread int2 &side) {
+    int2 i = int2(floor(p));
+    float2 f = p - float2(i) - 0.5;
+    Corner k = corner(f, r, px);
+    side = k.s;
+    float4 c = fetch(t, i, lo, hi);
+    if (k.out <= 0.0) return c;
+    float4 h = fetch(t, i + int2(k.s.x, 0), lo, hi), v = fetch(t, i + int2(0, k.s.y), lo, hi);
+    float cut = k.out * differ(c, h) * differ(c, v);
+    float4 q = mix(c, differ(h, v) < 0.5 ? h : (h + v) * 0.5, cut);
+    q.rgb *= 1.0 - seam * (k.out - cut) * q.a;
+    return q;
+}
+
+// ---------------------------------------------------------------- the store
+struct SceneV { float4 pos [[position]]; };
+vertex SceneV sceneVertex(uint i [[vertex_id]]) {
+    float2 p = float2((i << 1) & 2, i & 2);
+    return { float4(p * 2 - 1, 0, 1) };
+}
+
+static inline float3 worldOf(int2 i, float depth, constant Uniforms &u) {
+    float c = float(i.x) + u.place.x + 0.5, r = float(i.y) + u.place.y + 0.5, d = depth + 1.5, s = 2.0 * (r + d) / 3.0;
+    return float3((s + c) * 0.5 - u.place.z, (s - c) * 0.5 - u.place.w, d - s - u.place2.x);
+}
+static inline float isInside(float3 w) {
+    return (w.x > -9 && w.y > -72 && w.y < 299 && w.x < 278 && (w.x < 183 || w.y > 203)) ? 1.0 : 0.0;
+}
+
+fragment float4 sceneFragment(SceneV in [[stage_in]], constant Uniforms &u [[buffer(0)]],
+                              texture2d<float> color [[texture(0)]], texture2d<ushort> data [[texture(1)]]) {
+    float px = 1.0 / u.scale;
+    int2 hi = int2(color.get_width(), color.get_height());
+    float4 sum = 0;
+    for (int k = 0; k < 4; k++) {
+        float2 p = (in.pos.xy + taps[k]) * px + u.cam;
+        int2 side;
+        float4 c = tile(color, p, int2(0), hi, u.radius, u.seam, px, side);
+        int2 i = int2(floor(p));
+        float3 light = u.outside.rgb;
+        if (c.a > 0.5 && all(i >= 0) && all(i < hi)) {
+            ushort4 d = data.read(uint2(i));
+            float3 w = worldOf(i, float(d.x), u);
+            light = mix(u.outside.rgb, u.inside.rgb, isInside(w));
+            if (d.w > 0) {
+                float g = d.w < 5 ? u.glowA[d.w - 1] : u.glowB[d.w - 5];
+                c.rgb = mix(c.rgb, float3(1.0, 0.98, 0.86), g);
+            }
+        }
+        sum += float4(c.rgb * light + u.sky.rgb * (1.0 - c.a), 1.0);
+    }
+    return sum * 0.25;
+}
+
+// ---------------------------------------------------------------- people, things, balloons, sparks
+vertex VOut spriteVertex(uint v [[vertex_id]], uint id [[instance_id]], constant Uniforms &u [[buffer(0)]], constant Instance *list [[buffer(1)]]) {
+    Instance s = list[id];
+    float2 q = float2(v & 1, v >> 1), pad = 1.0;
+    float2 st = s.rect.xy - pad + q * (s.rect.zw + 2 * pad);
+    float2 dev = (st - u.cam) * u.scale;
+    VOut o;
+    o.pos = float4(dev / u.view * float2(2, -2) + float2(-1, 1), 0, 1);
+    o.st = st;
+    o.local = (st - s.rect.xy) / s.rect.zw * s.uv.zw;
+    o.id = id;
+    return o;
+}
+
+fragment float4 spriteFragment(VOut in [[stage_in]], constant Uniforms &u [[buffer(0)]], constant Instance *list [[buffer(1)]],
+                               texture2d<float> figures [[texture(0)]], texture2d<ushort> figureDepth [[texture(1)]],
+                               texture2d<float> signs [[texture(2)]], texture2d<ushort> data [[texture(3)]]) {
+    Instance s = list[in.id];
+    int kind = int(s.extra.y + 0.5);
+    float px = 1.0 / u.scale;
+    int2 size = int2(data.get_width(), data.get_height());
+    float2 zoom = s.uv.zw / max(s.rect.zw, 0.001);
+    float4 sum = 0;
+    for (int k = 0; k < 4; k++) {
+        float2 st = in.st + taps[k] * px, l = in.local + taps[k] * px * zoom;
+        int2 i = int2(floor(st));
+        ushort4 d = any(i < 0) || any(i >= size) ? ushort4(0) : data.read(uint2(i));
+        float4 c = 0;
+        if (kind == 0) {                                   // somebody in the store
+            int2 lo = int2(s.uv.xy), hi = lo + int2(s.uv.zw), side;
+            float2 p = l + s.uv.xy;
+            c = tile(figures, p, lo, hi, u.radius, u.seam, px, side);
+            if (c.a <= 0) continue;
+            int2 t = int2(floor(p));
+            ushort q = any(t < lo) || any(t >= hi) ? ushort(0) : figureDepth.read(uint2(t)).x;
+            if (q == 0) {
+                int2 a = clamp(t + int2(side.x, 0), lo, hi - 1), b = clamp(t + int2(0, side.y), lo, hi - 1);
+                q = max(figureDepth.read(uint2(a)).x, figureDepth.read(uint2(b)).x);
+            }
+            float z = float(q) - 200.0 + s.extra.x;
+            if (z + 3.0 < float(d.x)) continue;             // behind the counter, a wall, a door
+            float g = s.color.r;
+            c.rgb = min(c.rgb * float3(g, 1.0 + (g - 1.0) * 0.86, 1.0 + (g - 1.0) * 0.4), c.a);
+            float3 w = float3(s.extra.z, s.extra.w, 0);
+            c.rgb *= mix(u.outside.rgb, u.inside.rgb, isInside(w));
+            if (float(d.y) > z + 4.0) c.rgb = c.rgb * 0.82 + float3(0.145, 0.161, 0.173) * c.a;
+            c *= s.color.a;
+        } else if (kind == 1) {                            // soft shadow, moves with the person, only on the floor
+            if ((d.z & 1) == 0) continue;
+            float2 g = floor(st - s.extra.zw) + 0.5;
+            float a = g.y + g.x * 0.5, b = g.y - g.x * 0.5, r = length(float2(a, b)), R = s.extra.x;
+            float m = r > R ? 0.0 : r > R - 1.9 ? 0.13 : 0.29;
+            c = float4(0.05, 0.03, 0.10, 1.0) * m * s.color.a;
+        } else if (kind == 2) {                            // balloons and words
+            int2 lo = int2(s.uv.xy), hi = lo + int2(s.uv.zw), side;
+            c = tile(signs, l + s.uv.xy, lo, hi, u.radius, 0.0, px * max(zoom.x, 1.0), side) * s.color.a;
+        } else if (kind == 3) {                            // one spark
+            float2 f = l - 0.5;
+            Corner q = corner(f, 0.3, px * zoom.x);
+            if (any(abs(f) > 0.5) || (s.extra.x > 0 && float(d.x) > s.extra.x)) continue;
+            c = float4(s.color.rgb, 1.0) * s.color.a * (1.0 - q.out);
+        } else if (kind == 4) {                            // ring on the floor
+            if ((d.z & 1) == 0) continue;
+            float3 w = worldOf(i, float(d.x), u);
+            float r = length(w.xy - s.extra.zw), R = s.extra.x;
+            float2 f = st - float2(i) - 0.5;
+            float m = smoothstep(R + 0.6, R - 0.2, r) * smoothstep(R - s.uv.x - 0.6, R - s.uv.x + 0.2, r);
+            c = float4(s.color.rgb, 1.0) * s.color.a * m * (1.0 - corner(f, u.radius, px).out);
+        } else if (kind == 5) {                            // lies flat on the floor (dirt)
+            if ((d.z & 1) == 0) continue;
+            int2 lo = int2(s.uv.xy), hi = lo + int2(s.uv.zw), side;
+            c = tile(signs, l + s.uv.xy, lo, hi, u.radius, 0.0, px, side) * s.color.a;
+            c.rgb *= u.inside.rgb;
+        }
+        sum += c;
+    }
+    return sum * 0.25;
+}
