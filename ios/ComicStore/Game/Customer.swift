@@ -27,7 +27,7 @@ final class Customer: Person {
     /// The first two customers show how the store works: they know what they want and have all the time in the world.
     var part = 0
     private var tries = 0, seat = -1
-    var maxWait: Float { sort.patience * game.patienceFactor * (part > 0 ? 50 : 1) }
+    var maxWait: Float { sort.patience * game.patienceFactor * (part == 0 ? 1 : game.s.lesson < .shop ? 50 : 3) }
 
     init(_ g: Game, _ s: Sort, at p: V2) {
         game = g; sort = s

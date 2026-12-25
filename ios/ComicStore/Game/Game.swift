@@ -235,9 +235,10 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     /// + 0.5 when it is nice, down to - 2.4
     private var comfort: Float { temp > 27 ? -min(2.4, (temp - 27) * 0.45) : temp < 16 ? -min(2.4, (16 - temp) * 0.4) : 0.4 }
 
-    private func business(_ dt: Float) {
-        if phase == .open, s.lesson < .level { return }                // the clock waits until the beginner knows the way around
+    private func business(_ step: Float) {
+        if phase == .open, s.lesson < .level { return }                // nobody else comes in before the beginner knows the way around
         if phase == .open {
+            let dt = s.lesson < .shop ? 0 : step                           // the clock and the rent wait until level 2
             clock += dt
             dayPart = min(1, clock / Plan.dayLength(s.day))
             let m = 9 * 60 + Int(dayPart * 9 * 60)
@@ -249,7 +250,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
                 s.cash -= n
                 if s.cash < 0 { s.cash = 0; powerCut() }
             }
-            nextGuest -= dt
+            nextGuest -= step
             if nextGuest <= 0 {
                 let crowd: Float = rushT > 0 ? 2.3 : dayPart < 0.2 && s.day > 1 ? 0.85 : dayPart > 0.5 && dayPart < 0.85 ? 1.2 : 1, perMinute = (4.4 + 0.10 * Float(min(level, 45))) * crowd
                 nextGuest = 60 / perMinute * Float.random(in: 0.6...1.4)
@@ -779,7 +780,9 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     }
     func openUp() {
         phase = .open; world.sound(.bell)
-        if s.lesson < .till { s.lesson = .till; if let c = world.people.compactMap({ $0 as? Customer }).first { c.visit() } else { arrive(part: 1) } }
+        let early = world.people.compactMap { $0 as? Customer }
+        for c in early { c.visit() }                                   // whoever waits outside comes in, also when the lesson was skipped
+        if s.lesson < .till { s.lesson = .till; if early.isEmpty { arrive(part: 1) } }
     }
     func skipLesson() { s.lesson = .done; world.pointer = nil; haptic(true) }
     func closeUp() {
@@ -883,6 +886,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     private func teach() -> String {
         world.pointer = nil
         let free = current == nil && jobs.isEmpty && !waking
+        if s.level > 1, has(.shoes) > 0, s.lesson < .shop { s.lesson = .shop }          // level 2 ends the lesson, however the player got there
         switch s.lesson {
         case .shelf:
             if comicsAt(2).count >= 12 { s.lesson = .door; return hint }
@@ -899,8 +903,8 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
             if !world.people.contains(where: { ($0 as? Customer)?.part == 1 }) { arrive(part: 1) }
             // something to do while the first customer chooses
             if let c = world.coins.first(where: { $0.taken < 0 }) { if c.t > 0.5 { world.pointer = c.p }; return "Coins on the floor! Tap them." }
-            if report.tips == 0 { for x: Float in [118, 146, 174] { world.dropCoin(1, from: V3(x, 176, 34), toward: V2(0, 1)) }; world.sound(.chime(2)) }
-            return "They want a comic from your shelf."
+            if report.tips == 0 { for x: Float in [96, 128, 160] { world.dropCoin(1, from: V3(x, 150, 34), toward: V2(0, -1)) }; world.sound(.chime(2)) }
+            return world.people.contains { ($0 as? Customer)?.served ?? 0 > 0 } || line.contains { $0.ready } ? "John takes the money." : "They want a comic from your shelf."
         case .coin:
             guard let c = world.coins.first(where: { $0.taken < 0 }) else { s.lesson = .question; return hint }
             if !world.people.contains(where: { ($0 as? Customer)?.part == 2 }) { arrive(part: 2) }
@@ -910,7 +914,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
             guard let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.part == 2 }) else { arrive(part: 2); return hint }
             if c.asking != nil, !c.attended { world.pointer = V3(c.pos.x, c.pos.y, 30); return "They have a question. Tap them." }
             if c.asking == nil, c.lastBay == 2, c.count > 0 || c.score > 6 { s.lesson = .level; nextGuest = 0.5 }
-            return "Another customer."
+            return c.asking != nil ? "John is on his way." : "Another customer."
         case .level:
             if line.contains(where: { $0.ready && $0.served == 0 }), !atTill, current != .till, !jobs.contains(.till) { world.pointer = V3(66, 252, 30); return "They want to pay. Tap the checkout." }
             if let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.asking != nil && !$0.attended && !jobs.contains(.answer($0.id)) && current != .answer($0.id) }) { world.pointer = V3(c.pos.x, c.pos.y, 34); return "They have a question. Tap them." }
