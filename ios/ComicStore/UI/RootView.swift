@@ -4,6 +4,7 @@ struct RootView: View {
     @Bindable var game: Game
     @State private var camera = Camera()
     @State private var wide = false
+    @State private var tab = EveningView.Tab.page
 
     var body: some View {
         ZStack {
@@ -11,14 +12,24 @@ struct RootView: View {
             if game.phase == .title { TitleView(game: game).transition(.opacity) }
             else {
                 if game.phase != .night, game.phase != .evening { HUD(game: game, camera: camera, wide: $wide) }
-                if game.phase == .evening { EveningView(game: game).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                if game.phase == .evening {
+                    if game.planning { PlanView(game: game, camera: camera).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                    else { EveningView(game: game, tab: $tab).transition(.move(edge: .bottom).combined(with: .opacity)) }
+                }
                 overlay
             }
             Curtain(game: game)
+            #if DEBUG
+            TesterTab(game: game)
+            if game.tester { Dim { TesterView(game: game) }.transition(.opacity) }
+            #endif
         }
+        .animation(.spring(duration: 0.3), value: game.tester)
         .animation(.spring(duration: 0.42, bounce: 0.18), value: game.phase)
         .animation(.spring(duration: 0.34, bounce: 0.22), value: game.sheet)
         .animation(.spring(duration: 0.3), value: game.paused)
+        .animation(.spring(duration: 0.42, bounce: 0.12), value: game.planning)
+        .onChange(of: game.phase) { tab = .page }
         .statusBarHidden()
         .persistentSystemOverlays(.hidden)
         .preferredColorScheme(.light)
@@ -29,9 +40,11 @@ struct RootView: View {
         switch game.sheet {
         case .question(let q)?: QuestionCard(game: game, q: q).transition(.move(edge: .bottom).combined(with: .opacity))
         case .rude(let id)?: RudeCard(game: game, id: id).transition(.move(edge: .bottom).combined(with: .opacity))
+        case .watch(let id)?: WatchCard(game: game, id: id).transition(.move(edge: .bottom).combined(with: .opacity))
         case .chapter(let n)?: Dim { ChapterCard(game: game, n: n) }.transition(.opacity)
         case .shop?: Dim { ShopCard(game: game) }.transition(.opacity)
         case .gift(let g)?: Dim { GiftCard(game: game, gadget: g) }.transition(.opacity)
+        case .card(let l)?: Dim { LetterCard(game: game, letter: l).id(l.id + l.title) }.transition(.opacity)
         case nil: if game.paused { Dim { PauseCard(game: game) }.transition(.opacity) }
         }
     }
@@ -39,7 +52,7 @@ struct RootView: View {
 
 struct Dim<C: View>: View {
     @ViewBuilder let content: C
-    var body: some View { ZStack { Paint.navy.opacity(0.45).ignoresSafeArea(); content } }
+    var body: some View { ZStack { Paint.navy.opacity(0.45).ignoresSafeArea(); content }.accessibilityElement(children: .contain).accessibilityAddTraits(.isModal) }
 }
 
 /// The lights go out between two days.
@@ -104,16 +117,21 @@ struct HUD: View {
             }
             if game.s.lesson >= .shop {
                 HStack(alignment: .top, spacing: 8) {
-                    VStack(alignment: .leading, spacing: 6) { clock; if game.level >= 11 { thermometer }; if game.streak >= 3 { happy }; if game.rush > 0 { rush } }
+                    VStack(alignment: .leading, spacing: 6) { clock; if game.level >= 11 { thermometer }; if let a = game.s.aim { AimChip(aim: a) }; if game.streak >= 3 { happy }; if game.rush > 0 { rush } }
                     Spacer(minLength: 4)
                     GoalChip(game: game)
                 }
             }
             Spacer()
             if let t = game.toast { Text(t).font(.body(16)).foregroundStyle(Paint.paper).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 9).background(Paint.navy, in: RoundedRectangle(cornerRadius: 9)).transition(.scale(scale: 0.8).combined(with: .opacity)) }
-            else if !game.hint.isEmpty, game.sheet == nil { Text(game.hint).font(.body(16)).foregroundStyle(Paint.navy).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8).background(Paint.paper.opacity(0.94), in: RoundedRectangle(cornerRadius: 9)).transition(.opacity) }
+            else if !game.hint.isEmpty, game.sheet == nil {
+                Button { game.followHint() } label: {
+                    Text(game.hint).font(.body(16)).foregroundStyle(Paint.navy).multilineTextAlignment(.center).padding(.horizontal, 14).padding(.vertical, 8).background(Paint.paper.opacity(0.94), in: RoundedRectangle(cornerRadius: 9)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).transition(.opacity).accessibilityHint("Sends John there")
+            }
             if game.s.lesson < .level, game.sheet == nil { Button("Skip the lesson") { game.skipLesson() }.font(.body(14)).foregroundStyle(Paint.navy).padding(.horizontal, 12).padding(.vertical, 5).background(Paint.paper.opacity(0.7), in: RoundedRectangle(cornerRadius: 7)).frame(minHeight: 44).contentShape(Rectangle()).buttonStyle(.plain) }
-            switch game.sheet { case .question?, .rude?: EmptyView(); default: bottom }
+            switch game.sheet { case .question?, .rude?, .watch?, .card?: EmptyView(); default: bottom }
         }
         .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 8)
         .animation(.spring(duration: 0.3), value: game.hint)
@@ -121,6 +139,7 @@ struct HUD: View {
         .animation(.spring(duration: 0.35, bounce: 0.3), value: game.rush > 0)
         .animation(.spring(duration: 0.35, bounce: 0.3), value: game.streak)
         .animation(.spring(duration: 0.4, bounce: 0.3), value: game.s.lesson)
+        .animation(.spring(duration: 0.35, bounce: 0.3), value: game.s.aim)
     }
     /// Happy customers one after the other: from the fifth on everybody leaves more.
     private var happy: some View {
@@ -164,19 +183,21 @@ struct HUD: View {
         HStack(spacing: 5) {
             Text("\(game.season.name)").font(.body(14, .heavy))
             Text("\(game.degrees)°").font(.body(14, .heavy)).foregroundStyle(game.degrees > 27 || game.degrees < 16 ? Paint.red : Paint.navy)
+            if game.degrees > 27 { IconView(icon: .hot, size: 1.5) } else if game.degrees < 16 { IconView(icon: .cold, size: 1.5) }
         }
         .foregroundStyle(Paint.navy).padding(.horizontal, 10).padding(.vertical, 5)
         .background(Paint.paper.opacity(0.92), in: RoundedRectangle(cornerRadius: 7))
     }
+    @Environment(\.verticalSizeClass) private var tall
     private var bottom: some View {
-        VStack(spacing: 10) {
-            let switches = Feature.allCases.filter { $0.hasSwitch && game.owns($0) }
+        (tall == .compact ? AnyLayout(HStackLayout(alignment: .bottom, spacing: 10)) : AnyLayout(VStackLayout(spacing: 10))) {
+            let switches = Feature.allCases.filter { $0.hasSwitch && game.owns($0) && ($0 == .music || !game.owns(.thermo)) }, odd = game.degrees > 27 || game.degrees < 16 ? game.silly : nil
             if !switches.isEmpty {
                 HStack(spacing: 8) {
                     ForEach(switches) { f in
                         let on = game.isOn(f)
                         Button { game.toggle(f) } label: { HStack(spacing: 6) { RoundedRectangle(cornerRadius: 3).fill(on ? Paint.gold : Color(hex: 0xb4afa7)).frame(width: 11, height: 11).overlay(RoundedRectangle(cornerRadius: 3).stroke(Paint.navy, lineWidth: 1.5)); Text(f.name) } }
-                            .buttonStyle(ChunkyButton(fill: on ? Paint.paper : Paint.soft, size: 14)).accessibilityValue(on ? "on" : "off")
+                            .buttonStyle(ChunkyButton(fill: f == odd ? Paint.red : on ? Paint.paper : Paint.soft, text: f == odd ? .white : Paint.navy, size: 14)).accessibilityValue(on ? "on" : "off")
                     }
                 }
             }
@@ -185,7 +206,8 @@ struct HUD: View {
                 if game.phase == .morning, game.s.lesson == .shelf { Spacer() } else if game.phase == .morning {
                     Button("Open the store") { game.add(.door) }.buttonStyle(ChunkyButton(fill: Paint.gold, wide: true, size: 19))
                 } else {
-                    Spacer()
+                    Spacer(minLength: 0)
+                    if game.has(.watch) > 0, game.phase == .open { SlowButton(game: game); Spacer(minLength: 0) }
                     Button { game.fast.toggle() } label: { Image(systemName: "forward.fill") }.buttonStyle(ChunkyButton(fill: game.fast ? Paint.gold : Paint.paper)).accessibilityLabel("Faster").accessibilityValue(game.fast ? "on" : "off")
                 }
                 Button { wide = camera.toggleZoom() } label: { Image(systemName: wide ? "plus.magnifyingglass" : "minus.magnifyingglass") }.buttonStyle(ChunkyButton()).accessibilityLabel(wide ? "Closer" : "Whole store")
@@ -287,23 +309,34 @@ struct RudeCard: View {
         }
     }
 }
-struct ChapterCard: View {
-    let game: Game, n: Int
+/// Somebody looks suspicious. John only knows what he saw.
+struct WatchCard: View {
+    let game: Game, id: Int
     var body: some View {
-        VStack(spacing: 14) {
-            Text("Chapter \(n)").font(.body(17, .heavy)).foregroundStyle(Paint.red)
-            PixelText(Plan.chapters[n - 1], size: 2, big: true)
-            let new = Feature.allCases.filter { Plan.chapter($0.level) == n && n > 1 }
-            if new.isEmpty {
-                Text("The next features are still being drawn. The store stays open, and John keeps getting better.").font(.body(16, .medium)).multilineTextAlignment(.center)
-            } else {
-                VStack(alignment: .leading, spacing: 9) {
-                    ForEach(new) { f in VStack(alignment: .leading, spacing: 1) { Text(f.name).font(.body(17, .heavy)); Text(f.text).font(.body(15, .medium)) } }
-                    Text(n == 2 ? "Summer begins tomorrow. It gets hot." : "And some customers forget their manners.").font(.body(15, .heavy)).foregroundStyle(Paint.red)
-                }.frame(maxWidth: .infinity, alignment: .leading)
+        VStack {
+            Spacer()
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(alignment: .top, spacing: 12) {
+                    if let c = game.customer(id) {
+                        PixelImage(key: "face\(c.id)", size: 2) { .portrait(c.fig) }.frame(width: 68, height: 68).background(Paint.wood).clipShape(RoundedRectangle(cornerRadius: 8)).overlay(RoundedRectangle(cornerRadius: 8).strokeBorder(Paint.navy, lineWidth: 2.5))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text("What did John see?").font(.body(19, .heavy))
+                            if game.has(.specs) > 1 { Text(c.lootWorth > 0 ? "X-ray: things for $\(c.lootWorth) in the bag." : "X-ray: the bag is empty.").font(.body(15, .heavy)).foregroundStyle(c.lootWorth > 0 ? Paint.red : Paint.green) }
+                            ForEach(c.signs.suffix(3), id: \.self) { s in
+                                HStack(alignment: .firstTextBaseline, spacing: 6) { Text("•").font(.body(15, .heavy)); Text(s.words).font(.body(15, .medium)).fixedSize(horizontal: false, vertical: true) }
+                            }
+                        }
+                    }
+                    Spacer(minLength: 0)
+                }
+                .foregroundStyle(Paint.navy)
+                Button("Let them be") { game.judge(.letBe) }.buttonStyle(ChunkyButton(wide: true))
+                HStack(spacing: 10) {
+                    Button("Ask nicely") { game.judge(.ask) }.buttonStyle(ChunkyButton(fill: Paint.gold, wide: true))
+                    Button("Show the door") { game.judge(.out) }.buttonStyle(ChunkyButton(fill: Paint.red, text: .white, wide: true))
+                }
             }
-            Button("Back to work") { game.sheet = nil }.buttonStyle(ChunkyButton(fill: Paint.gold, wide: true))
+            .padding(14).card(Paint.wall, radius: 12).frame(maxWidth: 520).padding(.horizontal, 12).padding(.bottom, 10)
         }
-        .foregroundStyle(Paint.navy).padding(20).card().frame(maxWidth: 360).padding(24)
     }
 }

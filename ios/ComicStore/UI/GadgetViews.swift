@@ -53,7 +53,8 @@ struct GadgetList: View {
     let game: Game
     private var order: [Gadget] {
         func rank(_ g: Gadget) -> (Int, Int) { g.next(after: game.has(g)).map { $0.level <= game.level ? (0, $0.price) : (1, $0.level) } ?? (2, 0) }
-        return Gadget.allCases.sorted { rank($0) < rank($1) }
+        let all = Gadget.allCases.sorted { rank($0) < rank($1) }, later = all.filter { rank($0).0 == 1 }.prefix(3).map { rank($0).1 }.last ?? 0
+        return all.filter { rank($0).0 != 1 || rank($0).1 <= later }          // only what comes soon
     }
     var body: some View {
         VStack(spacing: 10) { ForEach(order) { g in row(g) } }

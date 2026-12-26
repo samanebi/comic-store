@@ -3,7 +3,7 @@ import simd
 /// Everything people can do while they stand somewhere. t is in seconds since the action began.
 enum Act: Equatable {
     case idle, carryIdle, comicIdle, browse, take, read, sitRead, pay, shrug, ask, angry, cheer
-    case putDown, stockHigh, stockLow, serve, give, wave, levelUp, sweep, talk, point, tinker, lookAround, aim, sort
+    case putDown, stockHigh, stockLow, serve, give, wave, levelUp, sweep, talk, point, tinker, lookAround, aim, sort, stash, phone
 
     /// Length of one pass in seconds. nil means it goes on until something else happens.
     var length: Float? {
@@ -22,6 +22,7 @@ enum Act: Equatable {
         case .talk: 1.4
         case .point: 1.3
         case .lookAround: 1.9
+        case .stash, .phone: 1.5
         default: nil
         }
     }
@@ -188,8 +189,14 @@ enum Actions {
             p.reach(left: V3(13 + 2 * osc(t, 1.9), 7, 40 + 7 * osc(t, 1.9)), right: V3(13 - 2 * osc(t, 1.9), -7, 40 - 7 * osc(t, 1.9)))
             p.elbow = V2(0.6, 0.6)
             return p
+        case .stash:                                                   // something goes into the bag at his side, fast and close to the body
+            let low = rest.with { $0.lean(10, bend: 1.5); $0.reach(left: V3(5, 10, 31), right: V3(6.5, 7, 29)); $0.head = V3(rad(16), 0, rad(22)); $0.elbow = V2(0.7, 0.9) }, over = rest.with { $0.lean(4); $0.reach(left: V3(4, 10, 29), right: V3(5, 5, 29)); $0.head = V3(0, 0, -rad(40)); $0.elbow = V2(0.7, 0.9) }
+            return keys(t, [(0, withComic(rest)), (0.32, low), (0.75, low), (1.0, over), (1.2, over), (1.5, rest)])
+        case .phone:                                                   // the same hand to the same bag, but the comic stays where everybody can see it
+            let has = withComic(rest), low = has.with { $0.lean(9, bend: 1); $0.reach(left: V3(3.5, 11, 27)); $0.head = V3(rad(16), 0, rad(24)); $0.elbow.x = 0.9 }
+            return keys(t, [(0, has), (0.32, low), (0.95, low), (1.5, has)])
         case .lookAround:
-            var p = alive(rest, t)
+            var p = alive(held == .comic ? withComic(rest) : rest, t)
             p.head.z = rad(38) * sin(min(1, t / 1.9) * 2 * .pi)
             p.spine.z = p.head.z * 0.25
             return p

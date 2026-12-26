@@ -103,6 +103,11 @@ final class Router {
 struct Track {
     private(set) var pts: [V2] = [], at: [Float] = []
     var length: Float { at.last ?? 0 }
+    /// The next narrow aisle on the way, if there is one.
+    func lane(from: Float, to: Float, _ world: World) -> Int? {
+        for q in stride(from: from + 4, through: to, by: 5) { if let l = world.lane(point(q)) { return l } }
+        return nil
+    }
 
     init(_ raw: [V2], radius: Float = 19, free: (V2) -> Bool) {
         var way: [V2] = []

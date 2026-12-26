@@ -1,12 +1,14 @@
 import simd
 
 /// What John bought for himself, as it shows on his body. The numbers are the steps, 0 = not there.
-struct Gear: Equatable { var shoes = 0, strength = 0, cap = false, tie = 0, specs = false, arm = false, magnet = 0 }
+struct Gear: Equatable { var shoes = 0, strength = 0, cap = 0, tie = 0, specs = 0, arm = 0, magnet = 0, tools = 0, watch = 0, suit = 0 }
 
 /// How somebody looks.
 struct Look: Equatable {
     enum Hair { case short, ponytail, bob, bun, long, curly, cap, beanie, bald, swept }
     enum Top { case hoodie, open, coat, tee, sweater }
+    /// Something on the head for a special day or a special person.
+    enum Hat { case top, crown, witch, antenna, ears, santa, horns, helmet }
     var skin = Ramp(0xf3b88b, 0xdba47c, 0xc39270, 0xa98366, 0x7e5d47)
     var hair = Ramp(0x7a5036, 0x6c452e, 0x543324, 0x472f23, 0x38241d)
     var top = Ramp(0xf85d48, 0xd44f3d, 0xba3e31, 0x90342c, 0x712c26)
@@ -22,9 +24,10 @@ struct Look: Equatable {
     var bounce: Float = 1
     var cover: UInt32 = 0x2468b4        // colour of the comic they carry
     var gear = Gear()
+    var hat: Hat?, cape = false, mask = false, shades = false          // costumes. The colour is `extra`
 }
 
-enum Held: Equatable { case none, box(Int), comic, book, stack, bag, broom, cup, sign, scanner }
+enum Held: Equatable { case none, box(Int), comic, book, stack, bag, broom, cup, sign, scanner, toy(Int), wrench, camera, page }
 
 /// A living pixel figure: pose, blending, and everything that swings along.
 final class Figure {
@@ -42,7 +45,7 @@ final class Figure {
     var flying: Float = 0               // 0 on the ground, 1 in the air
     var work: Float = 0                 // how far the steel arms reach out to the shelf
     /// Springs and wheels lift him off the floor a little.
-    var heel: Float { [0, 0, 2.6, 2.7, 2.9][min(4, look.gear.shoes)] }
+    var heel: Float { [0, 0, 2.6, 2.7, 2.9, 4.4][min(5, look.gear.shoes)] }
 
     init(look: Look, yaw: Float) { self.look = look; self.yaw = yaw; blinkIn = Float.random(in: 0.5...4) }
 
@@ -121,7 +124,7 @@ final class Figure {
             }
             b.part = part + 1
             let f = rotZ(toe.y) * V3(cos(toe.x), 0, sin(toe.x)), dn = rotZ(toe.y) * V3(sin(toe.x), 0, -cos(toe.x))
-            let g = l.gear.shoes, shoe = [R.shoes, R.red, R.blue, R.yellow, R.red][min(4, g)]
+            let g = l.gear.shoes, shoe = [R.shoes, R.red, R.blue, R.yellow, R.red, R.teal][min(5, g)]
             b.limb(ankle + dn * 0.2 - f * 0.9, ankle + dn * 0.75 + f * 4.7, 2.35, 1.85, shoe, side: V3(0, 1, 0), wide: 1.05, thin: 0.95, light: 0.1)
             guard g > 0 else { return }
             let across = rotZ(toe.y) * V3(0, 1, 0)
@@ -135,6 +138,12 @@ final class Figure {
             }
             if g == 2 {                                              // springs
                 for (k, w) in [2.6, 3.6, 4.6].enumerated() { b.part = part + 14 + UInt8(k % 2); b.limb(ankle + dn * Float(w) + f * 0.1, ankle + dn * Float(w) + f * 3.2, 0.62, 0.62, R.steel, side: across, wide: 3.0, light: k % 2 == 0 ? 0.3 : -0.2) }
+            }
+            if g == 5 {                                              // nothing but light under the sole
+                b.limb(ankle + dn * 2.4 - f * 1.4, ankle + dn * 2.4 + f * 4.9, 0.9, 0.9, R.steel, side: across, wide: 2.2)
+                b.part = part + 15
+                for x in [Float(-0.6), 3.8] { b.ball(ankle + dn * (4.2 + 0.4 * sin(life * 9 + x)) + f * x, V3(2.0, 2.0, 0.8), rotZ(toe.y), R.paper, flat: 0.7); b.dot(ankle + dn * 5.2 + f * x, V3(1, 0.3, 0), 2, 1, 0x7ff0e4, slack: 3) }
+                return
             }
             if g >= 3 {                                              // skates: a rail and wheels
                 b.limb(ankle + dn * 2.7 - f * 1.6, ankle + dn * 2.7 + f * 5.0, 0.8, 0.8, R.steel, side: across, wide: 1.6)
@@ -194,6 +203,13 @@ final class Figure {
             b.limb(s.pelvis + up * 3.4 - fwd * 8.8 + lag, s.pelvis + up * 6.0 - fwd * 8.9 + lag, 1.9, 1.9, R.extra, side: side, wide: 1.5, thin: 0.9, light: -0.15)
         }
         gear(&b, s, p, up, side, fwd)
+        if l.cape || l.gear.suit > 1 {
+            let from = s.pelvis + up * 13.4 - fwd * 3.6, to = V3(s.pelvis.x - 6.5 + tail.x * 1.5, s.pelvis.y + tail.y * 1.4, max(4, s.pelvis.z - 15)) , knee = (from + to) / 2 - fwd * 2.4 + V3(tail.x, tail.y, 0) * 0.5
+            b.part = 56
+            let c = l.gear.suit > 1 ? R.red : R.extra
+            b.limb(from, knee, 2.2, 3.2, c, side: side, wide: 2.3, thin: 0.42, light: 0.12); b.limb(knee, to, 3.2, 4.0, c, side: side, wide: 2.1, thin: 0.34)
+        }
+        if l.gear.suit > 0 { for (x, z) in [(-1, 1), (0, 1), (1, 1), (-1, 0), (0, 0), (1, 0), (0, -1)] as [(Float, Float)] { b.dot(s.pelvis + up * (10.6 + z * 1.25) + side * (x * 1.4) + fwd * 5.4, fwd, 1, 1, x == 0 && z == 0 ? 0xcf3f33 : 0xffdc62, slack: 4) } }
         // neck and head
         b.part = 5
         b.limb(s.neck - up * 1.6, s.head - V3(0, 0, 3), 2.0, 2.0, R.skin, light: -0.35)
@@ -217,22 +233,25 @@ final class Figure {
             for sd in [Float(2.9), 1.3, -1.3, -2.9] { b.dot(H(V3(4.9 - abs(sd) * 0.12, sd, 0.6)), simd_normalize(hf + hl * (sd * 0.12)), 1, 2, 0x1b1d25, slack: 2.6) }
             b.dot(H(V3(5.3, 0, 0.9)), hf, 1, 1, 0x1b1d25, slack: 2.6)
         }
-        if l.gear.specs {                                              // round glasses that glow
+        if l.gear.specs > 0 {                                              // round glasses that glow
             for sd in [Float(2.2), -2.2] {
                 let q = H(V3(4.9, sd, 0.7)), n = simd_normalize(hf + hl * (sd * 0.13))
-                b.dot(q + V3(0, 0, 0.9), n, 3, 4, 0x1b1d25, slack: 2.8); b.dot(q + V3(0, 0, 0.1) + hl * 0.1, n, 2, 2, 0x7ff0e4, slack: 2.8)
+                b.dot(q + V3(0, 0, 0.9), n, 3, 4, 0x1b1d25, slack: 2.8); b.dot(q + V3(0, 0, 0.1) + hl * 0.1, n, 2, 2, l.gear.specs > 1 ? 0xff7ab4 : 0x7ff0e4, slack: 2.8)
             }
             b.dot(H(V3(5.4, 0, 0.9)), hf, 1, 1, 0x1b1d25, slack: 2.6)
         }
-        if l.gear.cap {                                                // the propeller keeps turning
+        if l.mask || l.gear.suit > 0 && l.gear.specs == 0 { b.part = 7; b.ball(H(V3(1.0, 0, 0.7)), V3(4.35, 4.75, 1.7) * hs, hr, l.gear.suit > 0 ? R.blue : R.extra, flat: 0.05); for sd in [Float(2.15), -2.15] { b.dot(H(V3(5.6, sd, 0.7)), simd_normalize(hf + hl * (sd * 0.13)), 1, 1, 0xfffdf6, slack: 3) } }
+        if l.shades { for sd in [Float(2.2), -2.2] { b.dot(H(V3(5.0, sd, 0.7)), simd_normalize(hf + hl * (sd * 0.13)), 3, 2, 0x1b1d25, slack: 3) }; b.dot(H(V3(5.4, 0, 1.2)), hf, 2, 1, 0x1b1d25, slack: 3) }
+        if let hat = l.hat { wear(hat, &b, H, hr, hs, hl) }
+        if l.gear.cap > 0 {                                                // the propeller keeps turning
             b.part = 9
             b.ball(H(V3(-0.6, 0, 2.6)), V3(5.95, 5.85, 5.7), hr, R.yellow, clip: SIMD4<Float>(0.18, 0, -1, 0.02))
             b.limb(H(V3(3.6, 0, 2.9)), H(V3(7.2, 0, 2.3)), 1.0, 0.8, R.red, side: hl, wide: 3.4)
             b.part = 7
             b.limb(H(V3(-0.6, 0, 7.6)), H(V3(-0.6, 0, 11.4)), 0.6, 0.6, R.steel)
             b.part = 6
-            for a in [spin, spin + .pi] { let d = hr * V3(cos(a), sin(a), 0); b.limb(H(V3(-0.6, 0, 11.6)), H(V3(-0.6, 0, 11.6)) + d * (7.2 + 2.4 * flying), 0.8, 1.3, R.red, side: hr * V3(-sin(a), cos(a), 0), wide: 1.5, thin: 0.6, light: 0.2) }
-            b.ball(H(V3(-0.6, 0, 12.1)), V3(repeating: 1.2), hr, R.yellow, flat: 0.2)
+            for (n, a) in (l.gear.cap > 1 ? [spin, spin + .pi, spin * -1 + 1.2, spin * -1 + 1.2 + .pi] : [spin, spin + .pi]).enumerated() { let z = V3(0, 0, n > 1 ? 2.4 : 0); let d = hr * V3(cos(a), sin(a), 0); b.limb(H(V3(-0.6, 0, 11.6) + z), H(V3(-0.6, 0, 11.6) + z) + d * (7.2 + 2.4 * flying), 0.8, 1.3, n > 1 ? R.blue : R.red, side: hr * V3(-sin(a), cos(a), 0), wide: 1.5, thin: 0.6, light: 0.2) }
+            b.ball(H(V3(-0.6, 0, l.gear.cap > 1 ? 14.6 : 12.1)), V3(repeating: 1.2), hr, R.yellow, flat: 0.2)
         }
         if l.moustache { b.part = 7; b.ball(H(V3(4.5, 0, -3.0)), V3(1.5, 2.9, 1.0) * hs, hr, R.hair, flat: 0.1) }
         if p.mouth > 0.35 { b.dot(H(V3(5.0, 0.5, -3.0)), hf, 2, 2, 0xa8322a, slack: 2.6) }
@@ -259,7 +278,8 @@ final class Figure {
                 b.ball(ha + d * 0.8, V3(2.5, 2.5, 2.5), matrix_identity_float3x3, R.orange, flat: 0.05)
                 b.limb(ha - d * 2.6, ha - d * 1.4, 2.35, 2.35, R.yellow)
             }
-            if l.gear.arm, sd < 0 { b.part = part + 2; b.limb(el + d * 2.4, el + d * 6.4, 3.1, 3.1, R.steel); b.limb(el + d * 4.0, el + d * 4.8, 3.4, 3.4, R.orange) }
+            if l.gear.watch > 0, sd > 0 { b.part = part + 2; b.limb(ha - d * 3.4, ha - d * 2.0, 2.3, 2.3, R.dark); let o = V3(0.4, 1, 0.5) * sd; b.ball(ha - d * 2.7 + o * 1.7, V3(1.5, 1.2, 1.5), matrix_identity_float3x3, l.gear.watch > 1 ? R.yellow : R.steel, flat: 0.3); b.dot(ha - d * 2.7 + o * 3.4, V3(0.4, 1, 0.3), 1, 1, sin(life * 4) > 0 ? 0x7ff0e4 : 0xfffdf6, slack: 4) }
+            if l.gear.arm > 0, sd < 0 { b.part = part + 2; b.limb(el + d * 2.4, el + d * 6.4, 3.1, 3.1, R.steel); b.limb(el + d * 4.0, el + d * 4.8, 3.4, 3.4, l.gear.arm > 1 ? R.red : R.orange) }
         }
         arm(s.shL, s.elL, s.handL, 30, 1)
         arm(s.shR, s.elR, s.handR, 33, -1)
@@ -270,7 +290,7 @@ final class Figure {
     private func gear(_ b: inout Builder, _ s: Skeleton, _ p: Pose, _ up: V3, _ side: V3, _ fwd: V3) {
         let g = look.gear
         if g.tie > 0 {                                                 // a bow tie that turns like a wheel
-            let c = s.pelvis + up * 12.6 + fwd * 5.4, a = life * 5, d = side * cos(a) + up * sin(a), m = g.tie > 1 ? R.yellow : R.red
+            let c = s.pelvis + up * 12.6 + fwd * 5.4, a = life * 5, d = side * cos(a) + up * sin(a), m = g.tie > 2 ? [R.teal, R.yellow, R.red, R.blue][Int(life * 5) % 4] : g.tie > 1 ? R.yellow : R.red
             b.part = 4
             for k in [Float(1), -1] { b.limb(c + d * (0.6 * k), c + d * (3.3 * k), 0.7, 1.7, m, light: 0.15) }
             b.ball(c + fwd * 0.6, V3(repeating: 1.1), s.rc, g.tie > 1 ? R.red : R.yellow, flat: 0.2)
@@ -289,6 +309,19 @@ final class Figure {
             b.limb(c + fwd * 1.8 + V3(0, 0, 1.4), c - fwd * 1.8 + V3(0, 0, 1.4), 1.2, 1.2, g.magnet > 1 ? R.yellow : R.red)
             b.ball(c + fwd * 1.8 - V3(0, 0, 3.2), V3(1.1, 1.1, 1.0), s.rp, R.paper, flat: 0.2); b.ball(c - fwd * 1.8 - V3(0, 0, 3.2), V3(1.1, 1.1, 1.0), s.rp, R.paper, flat: 0.2)
         }
+        if g.tools > 0 {                                               // a wrench and a screwdriver at the belt
+            let c = s.pelvis + side * 6.4 - up * 0.4 + V3(tail.x * 0.1, tail.y * 0.1, 0)
+            b.part = 8
+            b.box(c, V3(2.2, 1.3, 2.2), s.rp, R.wood); b.part = 9; b.limb(c + V3(0.9, 0.3, 1), c + V3(0.9, 0.3, 4.6), 0.6, 0.6, R.steel); b.ball(c + V3(0.9, 0.3, 5), V3(1.2, 0.8, 1.2), s.rp, R.steel); b.limb(c + V3(-1, 0.3, 1), c + V3(-1, 0.3, 4), 0.7, 0.7, g.tools > 1 ? R.yellow : R.red)
+        }
+        if g.cap > 2 {                                                 // two bottles of comet fuel
+            for sd in [Float(1), -1] {
+                let c = s.pelvis + up * 6 - fwd * (g.strength > 2 ? 8.6 : 7) + side * (3.3 * sd)
+                b.part = sd > 0 ? 57 : 58
+                b.limb(c - up * 3, c + up * 4, 2.3, 2.3, R.paper); b.ball(c + up * 5.4, V3(2.3, 2.3, 2.6), s.rc, R.red); b.limb(c - up * 4.6, c - up * 3.4, 2.4, 1.5, R.dark)
+                if flying > 0.1 { b.part = 59; b.limb(c - up * 5, c - up * (8 + 3 * flying + 1.6 * sin(life * 37 + sd)), 1.9, 0.5, R.orange, light: 0.6) }
+            }
+        }
         guard g.strength > 2 else { return }                           // two steel arms on his back
         let back = s.pelvis + up * 9.6 - fwd * 5.4
         b.part = 3
@@ -304,13 +337,38 @@ final class Figure {
             let (el, tip) = Skeleton.joint(root, goal, 13, 12.5, side * sd + up * 1.5 - fwd * 0.4), d = simd_normalize(tip - el)
             b.part = sd > 0 ? 50 : 53
             b.limb(root, el, 1.7, 1.4, R.steel)
-            b.ball(el, V3(repeating: 2.3), s.rc, R.orange, flat: 0.1)
+            b.ball(el, V3(repeating: 2.3), s.rc, g.strength > 3 ? R.yellow : R.orange, flat: 0.1)
             b.part = sd > 0 ? 51 : 54
             b.limb(el, tip - d * 1.5, 1.4, 1.3, R.steel)
             b.part = sd > 0 ? 52 : 55
             b.ball(tip - d * 1.2, V3(repeating: 1.9), s.rc, R.dark)
             for k in [Float(1), -1] { let o = simd_normalize(simd_cross(d, V3(0.2, 0.1, 1))) * k; b.limb(tip - d * 0.6 + o * 1.0, tip + d * 2.2 + o * 2.4, 0.95, 0.8, R.orange); b.limb(tip + d * 2.2 + o * 2.4, tip + d * 4.2 + o * 1.0, 0.8, 0.6, R.orange) }
         }
+    }
+
+    private func wear(_ hat: Look.Hat, _ b: inout Builder, _ H: (V3) -> V3, _ hr: M3, _ hs: Float, _ hl: V3) {
+        let up = hr * V3(0, 0, 1)
+        b.part = 9
+        switch hat {
+        case .top:
+            b.ball(H(V3(-0.6, 0, 4.6)), V3(8, 8, 1.1) * hs, hr, R.dark); b.part = 7; b.box(H(V3(-0.6, 0, 8.8)), V3(4.1, 4.1, 4) * hs, hr, R.dark); b.part = 9; b.box(H(V3(-0.6, 0, 6.2)), V3(4.4, 4.4, 1) * hs, hr, R.extra)
+        case .crown:
+            b.ball(H(V3(-0.6, 0, 5.4)), V3(5.2, 5.2, 2) * hs, hr, R.yellow); for k in 0..<5 { let a = Float(k) * 1.2566; b.limb(H(V3(-0.6 + cos(a) * 4.6, sin(a) * 4.6, 7)), H(V3(-0.6 + cos(a) * 5, sin(a) * 5, 10)), 1.3 * hs, 0.3, R.yellow) }
+            b.dot(H(V3(5.2, 0, 6.2)), hr * V3(1, 0, 0), 1, 1, 0xcf3f33, slack: 4)
+        case .witch:
+            b.ball(H(V3(-0.6, 0, 4.4)), V3(8.8, 8.8, 1.2) * hs, hr, R.dark); b.part = 7; b.limb(H(V3(-0.6, 0, 6.4)), H(V3(-1.4, 0, 11)), 4 * hs, 2.2 * hs, R.dark); b.limb(H(V3(-1.4, 0, 11)), H(V3(-3.4, 0, 16)), 2.2 * hs, 0.4, R.dark); b.part = 9; b.box(H(V3(-0.6, 0, 6)), V3(4.2, 4.2, 0.8) * hs, hr, R.orange)
+        case .antenna:
+            for sd in [Float(1), -1] { b.limb(H(V3(-0.6, 2 * sd, 6)), H(V3(0, 4 * sd, 11.4)), 0.5, 0.5, R.dark); b.ball(H(V3(0, 4.1 * sd, 12.2)), V3(repeating: 1.5 * hs), hr, R.extra, flat: 0.3) }
+        case .ears:
+            for sd in [Float(1), -1] { b.limb(H(V3(-0.6, 3.6 * sd, 5)), H(V3(-0.6, 4.6 * sd, 10.4)), 2.5 * hs, 0.4, R.extra); b.dot(H(V3(1.6, 3.9 * sd, 7)), hr * V3(1, 0, 0), 1, 2, 0xf7c4d2, slack: 4) }
+        case .santa:
+            b.limb(H(V3(-0.6, 0, 3.6)), H(V3(-0.6, 0, 4.8)), 5.9 * hs, 5.9 * hs, R.paper); b.part = 7; b.limb(H(V3(-0.6, 0, 5)), H(V3(-4, 1.4, 11.4)), 5.4 * hs, 1.4, R.red); b.part = 9; b.ball(H(V3(-5, 2, 11)), V3(repeating: 1.9 * hs), hr, R.paper)
+        case .horns:
+            for sd in [Float(1), -1] { b.limb(H(V3(0, 3 * sd, 5.4)), H(V3(0.6, 5.4 * sd, 8)), 1.5 * hs, 1, R.red); b.limb(H(V3(0.6, 5.4 * sd, 8)), H(V3(1, 5 * sd, 10.8)), 1, 0.3, R.red) }
+        case .helmet:
+            b.ball(H(V3(-0.4, 0, 0.6)), V3(6.9, 6.8, 7.6) * hs, hr, R.paper, clip: SIMD4<Float>(0.9, 0, -0.1, 0.42)); b.limb(H(V3(0, 0, -6.4)), H(V3(0, 0, -5)), 6.2 * hs, 6.2 * hs, R.steel); b.ball(H(V3(-0.6, 5.6, 6)), V3(repeating: 1.2), hr, R.red)
+        }
+        _ = up
     }
 
     private func hair(_ b: inout Builder, _ l: Look, _ H: (V3) -> V3, _ hr: M3, _ hs: Float) {
@@ -407,6 +465,11 @@ final class Figure {
             b.part = 41
             b.box(low + V3(0, 0, 0.6), V3(1.4, 4.6, 0.9), matrix_identity_float3x3, R.red)
             b.box(low + V3(0.3, 0, -1.6), V3(1.8, 5.0, 1.8), rotY(-0.25), R.yellow)
+        case .toy(let k):                                              // a small hero in the hand
+            let c = s.handR + V3(1.4, 0.6, -0.4), suit = [R.red, R.yellow, R.cover][k % 3]
+            b.limb(c, c + V3(0, 0, 3.4), 1.3, 1.7, suit); b.limb(c + V3(-1.4, 0, 3.6), c + V3(-2.2, 0, -0.6), 1.1, 1.8, [R.yellow, R.red, R.paper][k % 3], side: V3(0, 1, 0), wide: 1.1, thin: 0.4)
+            b.part = 41
+            b.ball(c + V3(0.2, 0, 5.6), V3(repeating: 1.7), matrix_identity_float3x3, R.paper)
         case .cup:
             b.limb(s.handR + V3(1.2, 0.6, -0.8), s.handR + V3(1.2, 0.6, 2.8), 1.3, 1.7, R.paper)
         case .scanner:
@@ -416,6 +479,14 @@ final class Figure {
             b.box(c + V3(1.6, 0, 2.4), V3(3.0, 1.5, 1.4), rotY(0.15), R.yellow); b.box(c + V3(4.6, 0, 2.0), V3(0.6, 1.7, 1.5), rotY(0.15), R.red, flat: 0.3)
         case .sign:
             break
+        case .wrench:
+            let c = s.handR
+            b.limb(c - V3(0, 0, 2), c + V3(1.6, 0, 6), 0.8, 0.8, R.steel); b.part = 41; b.ball(c + V3(1.9, 0, 7.4), V3(1.2, 1.9, 1.9), matrix_identity_float3x3, R.steel); b.dot(c + V3(3.2, 0, 8), fwd, 1, 2, 0x25262e, slack: 3)
+        case .camera:
+            let c = mid + V3(2, 0, 3)
+            b.box(c, V3(2, 3.6, 2.6), matrix_identity_float3x3, R.dark); b.part = 41; b.limb(c + V3(2, 0, 0), c + V3(4.4, 0, 0), 1.7, 1.9, R.steel); b.dot(c + V3(2.2, 2.4, 1.8), fwd, 1, 1, sin(life * 8) > 0 ? 0xff4a3a : 0x5f1c18, slack: 3)
+        case .page:
+            b.box(mid + V3(2, 0, 3), V3(0.3, 3, 4), rotY(rad(-30)), R.paper)
         }
     }
 }

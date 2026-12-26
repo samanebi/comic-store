@@ -14,13 +14,15 @@ struct Decal: Identifiable { let id: Int; let kind: Int; let p: V2; var alpha: F
 
 /// Something lying around: a box, a comic on the counter, a bag.
 final class Thing {
-    enum Kind: Equatable { case crate(Int), comic(UInt32), bag, robot(Int) }
+    enum Kind: Equatable { case crate(Int), comic(UInt32), bag, robot(Int), figures(Int, Int), table(Int), figure(Int), covers([Int], Int), stacker(Int, Int), drone(Int), barista(Int), cat(Int), pile(Int), bucket, page, parcel }
+    var off = false, tag = 0                  // broken robots hang their heads; the tag says which page of the story it is
     var kind: Kind, p: V2, z: Float, yaw: Float, fade: Float = 1, folding = false, spin: Float = 0
     init(_ k: Kind, _ p: V2, z: Float = 0, yaw: Float = 180) { (kind, self.p, self.z, self.yaw) = (k, p, z, yaw) }
     private static let ramps = [Ramp(0xf2be80, 0xe5ac69, 0xc8904f, 0xa8773f, 0x85602f), Ramp(0xffe9b8, 0xffdc96, 0xe8c070, 0xd0a860, 0xa8834a), Ramp(0xfffdf6, 0xf2eada, 0xded7c9, 0xb4afa7, 0x8d8a86),
                                 Ramp(0xe0523f, 0xcf3f33, 0xa8322a, 0x842720, 0x5f1c18), Ramp(0x4b4e55, 0x383a44, 0x25262e, 0x1b1d25, 0x121317), Ramp(0x3a86d8, 0x2468b4, 0x1d5290, 0x173f70, 0x102c50), Ramp(0xffd257, 0xeab32f, 0xc99427, 0xa2761f, 0x775616)]
-    func draw(into cv: PixelCanvas) {
+    func draw(into cv: PixelCanvas, lift: Float = 0) {
         var b = Builder(yaw: rad(yaw)), extra: [Ramp] = []
+        b.origin.z += lift
         let I = matrix_identity_float3x3
         switch kind {
         case .crate(let n):
@@ -41,7 +43,7 @@ final class Thing {
             b.part = 2
             b.box(V3(0.1, 0, 5), V3(2.5, 1.6, 1.7), I, 3)
         case .robot(let step):
-            let bob = sin(spin * 0.7) * 0.35, body = step > 1 ? 6 : 5
+            let bob = sin(spin * 0.7) * 0.35, body = step > 2 ? 3 : step > 1 ? 6 : 5
             for sd in [Float(1), -1] { b.part = 2; b.ball(V3(-2.5, 6.6 * sd, 3.2), V3(3.2, 1.3, 3.2), I, 4) }
             b.part = 1
             b.limb(V3(0, 0, 4.4 + bob), V3(0, 0, 8.8 + bob), 7.4, 6.8, body, side: V3(0, 1, 0), wide: 1, thin: 1)
@@ -53,14 +55,26 @@ final class Thing {
             b.part = 5
             b.limb(V3(-2, 0, 17), V3(-2.8, 0, 22.5 + bob), 0.6, 0.5, 4); b.ball(V3(-2.8, 0, 23.4 + bob), V3(repeating: 1.5), I, 3, flat: 0.2)
             for k in 0..<6 { b.part = UInt8(6 + k % 2); let a = spin + Float(k) * .pi / 3; b.box(V3(8.6 + cos(a) * 2.6, sin(a) * 4.4, 1.3), V3(1.5, 1.7, 1.2), rotZ(a), k % 2 == 0 ? 6 : 2) }
+            if step > 2 { b.part = 10; for a in 0..<5 { let q = Float(a) * 1.2566; b.limb(V3(cos(q) * 3.4, sin(q) * 3.4, 17 + bob), V3(cos(q) * 3.8, sin(q) * 3.8, 20 + bob), 1, 0.3, 6) } }
             if step > 1 { b.part = 9; b.box(V3(-6.6, 0, 9.4 + bob), V3(2.4, 4.4, 3.4), I, 0); b.box(V3(-6.6, 0, 12.4 + bob), V3(1.4, 3.6, 1.6), rotY(0.1), 5) }
+        case .stacker, .drone, .barista, .cat, .pile, .bucket, .page, .parcel: gadget(&b)
+        case .figures(let n, let stars):
+            for q in Furniture.places(stars).prefix(n) { Toy.draw(&b, q.kind, q.p) }
+        case .table(let n):
+            for q in Furniture.table.prefix(n) { Toy.draw(&b, q.kind, q.p) }
+        case .figure(let k):
+            Toy.draw(&b, k, .zero)
+        case .covers(let kinds, let stars):
+            for (i, (k, p)) in zip(kinds, Furniture.covers(stars)).enumerated() { Furniture.cover(&b, k, i, p) }
         }
+        let toys: Bool
+        switch kind { case .figures, .table, .figure, .covers, .stacker, .drone, .barista, .cat, .pile, .bucket, .page, .parcel: toys = true; default: toys = false }
         for p in b.prims { cv.draw(p) }
-        cv.finish(Self.ramps + extra, dots: b.dots)
+        cv.finish(toys ? Tint.ramps : Self.ramps + extra, dots: b.dots)
     }
 }
 
-enum Sound: Hashable { case chime(Int), beep, zip, gift, rush, bell, pop, coin, step, sweep, box, page, level, good, bad, angry, tap, open, close, stock }
+enum Sound: Hashable { case hush, alarm, chime(Int), beep, zip, gift, rush, bell, pop, coin, step, sweep, box, page, level, good, bad, angry, tap, open, close, stock, crash, zap, meow, fix, slow, cheer }
 
 final class World {
     let scene: StoreScene
@@ -70,14 +84,23 @@ final class World {
     var things: [Thing] = [], sparks: [Spark] = [], notes: [Note] = [], rings: [Ring] = [], marks: [Mark] = [], tips: [Tip] = [], decals: [Decal] = [], coins: [Coin] = []
     var reach: Reach?, pointer: V3?                    // the long arm, and the hand that shows a beginner where to tap
     var stockBar: Float = -1
-    var sunny = true
+    var sunny = true, dim = false
     var shake: Float = 0
     var sound: (Sound) -> Void = { _ in }
     private var ids = 0, tipZoom: [String: Float] = [:]
 
     init() { scene = StoreScene(); router = Router(scene) }
+    /// Aisles where only one person fits. The floor plan finds them. Every aisle has a number, so people can wait until it is empty.
+    private var lanes: [Int: Int] = [:]
+    func setNarrow(_ at: [V2]) {
+        lanes = [:]
+        var group: [Int] = Array(at.indices)          // points close to each other are the same aisle
+        for k in at.indices { for m in 0..<k where simd_distance(at[k], at[m]) < 18 && group[m] != group[k] { let old = group[k], new = group[m]; for n in 0...k where group[n] == old { group[n] = new } } }
+        for (k, p) in at.enumerated() { let (i, j) = scene.cell(p.x, p.y); for a in -2...2 { for b in -2...2 { lanes[(j + b) * scene.gridW + i + a] = group[k] } } }
+    }
+    func lane(_ p: V2) -> Int? { if lanes.isEmpty { return nil }; let (i, j) = scene.cell(p.x, p.y); return lanes[j * scene.gridW + i] }
     func nextID() -> Int { ids += 1; return ids }
-    func furnish(_ f: [Furniture]) { scene.furnish(f); router.refresh() }
+    func furnish(_ f: [Furniture], _ plan: Layout = Layout(), have: [Layout.Piece: Int] = [:], rooms: [Room: Int] = [:], style: Style = .home) { scene.furnish(f, plan, have: have, rooms: rooms, style: style); router.refresh() }
 
     func spark(_ p: V3, _ n: Int, _ colors: [UInt32], up: Float = 60, out: Float = 34, paper: Bool = false, size: Float = 1.6) {
         for i in 0..<n {
@@ -86,7 +109,7 @@ final class World {
         }
     }
     func trail(_ p: V3, back: V2, hot: Bool) {
-        let c: V3 = hot ? [V3(1, 0.85, 0.35), V3(0.98, 0.55, 0.2), V3(0.85, 0.27, 0.18)].randomElement()! : V3(0.96, 0.94, 0.88), q = V2(-back.y, back.x) * Float.random(in: -3...3)
+        let c: V3 = !hot && people.first?.fig.look.gear.shoes == 5 ? V3(0.5, 0.94, 0.9) : hot ? [V3(1, 0.85, 0.35), V3(0.98, 0.55, 0.2), V3(0.85, 0.27, 0.18)].randomElement()! : V3(0.96, 0.94, 0.88), q = V2(-back.y, back.x) * Float.random(in: -3...3)
         sparks.append(Spark(p: p + V3(q.x, q.y, 0), v: V3(back.x * 26 + q.x, back.y * 26 + q.y, hot ? 14 : 9), color: c, size: hot ? 2.6 : 1.4, life: hot ? 0.34 : 0.28))
     }
     func float(_ p: V3, _ text: String, _ color: UInt32 = 0xffe07a, big: Bool = false) { notes.append(Note(p: p, text: text, color: color, big: big, life: big ? 1.9 : 1.25)) }
@@ -95,16 +118,17 @@ final class World {
         let a = atan2(d.y, d.x) + Float.random(in: -0.75...0.75), r = Float.random(in: 20...42)
         coins.append(Coin(id: nextID(), p: p, v: V3(cos(a) * r, sin(a) * r, Float.random(in: 55...85)), value: value))
     }
-    func addDirt(at p: V2) { decals.append(Decal(id: nextID(), kind: Int.random(in: 0..<3), p: p)) }
+    /// 0 to 2 are crumbs and crumpled paper, 3 to 5 is what children leave, 6 is a puddle.
+    func addDirt(at p: V2, _ kind: Int? = nil) { decals.append(Decal(id: nextID(), kind: kind ?? Int.random(in: 0..<3), p: p)) }
 
     func update(_ dt: Float) {
         time += dt
         shake = max(0, shake - dt)
-        for p in people { p.watchOut(dt) }
-        for p in people { p.update(dt) }
+        for p in people { p.watchOut(dt * p.rate) }
+        for p in people { p.update(dt * p.rate) }
         for p in people {                                         // people fade in and out at the ends of the street
             guard p.pos.x > 284 else { p.fade = 1; continue }
-            p.fade = clamp(min(p.pos.y + Float(scene.d.oy) - 4, Float(scene.d.ny - scene.d.oy) - 2 - p.pos.y) / 15)
+            p.fade = clamp(min(p.pos.y + Float(scene.d.oy) - 4, Float(scene.d.ny - scene.d.oy) + scene.layout.deep - 2 - p.pos.y) / 15)
         }
         people.removeAll { $0.gone }
         let was = scene.wanted[.front] ?? false

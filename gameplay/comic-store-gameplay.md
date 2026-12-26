@@ -4,13 +4,13 @@ You are John. You own a small comic store and sleep in the room above it. Every 
 
 The game is about one problem: **you have two hands, and everybody needs something.** Everything you add to the store helps, but it also costs money every minute.
 
-It is made to last: 100 levels in 10 chapters, about 210 game days, roughly 23 hours of play. After level 100 the store stays open for as long as you like.
+It is made to last: 100 levels in 10 chapters, about 90 game days, roughly 9 hours of play. After level 100 the store stays open for as long as you like.
 
 ## One day
 
 | Part of the day | What John does |
 |---|---|
-| **Morning** (no clock) | Comes down the stairs. Checks the delivery, fills the shelves, sweeps, switches things on, flips the sign to OPEN. |
+| **Morning** (no clock) | Comes down the stairs. Fills the shelves, sweeps, switches things on, flips the sign to OPEN. The team comes in and gets the store ready, too: Gus sweeps, Nora fills shelves, Mia prepares the checkout, Pip looks after the robots. It takes about half a minute, and you can open before they finish. |
 | **Open** (2½ minutes on the first day, 5 from the fourth) | Fills shelves, answers questions, serves the checkout, fixes what breaks. Calm at first, a rush in the afternoon. |
 | **Evening** (no clock) | Last customer leaves. John counts the money, orders comics for tomorrow, builds and moves things, turns off the lights. |
 | **Night** | He goes up the stairs. We never see his room, only the light under the door. The day is saved. |
@@ -42,7 +42,7 @@ A happy reader who buys nothing still helps you level up. An annoyed buyer pays 
 
 **In between, you make better what you already have.** Every feature has three stars. The second and third star make it stronger, nicer to look at and a little cheaper to run. So there is always something to save for, without a new surprise at every level.
 
-The first level takes about one minute, the last ones about 3 game days each.
+The first level takes about one minute, the last ones about one game day each.
 
 ## The first minute
 
@@ -63,15 +63,23 @@ John has no skill points. He buys things, and you see each of them on him. The n
 
 | Gadget | Steps (level, price) | What it does |
 |---|---|---|
-| **Shoes** | Runners (2, a present) → Spring shoes (3, 60) → Skates (5, 140) → Rocket skates (9, 520) | John gets faster, and moves in a new way each time |
-| **Strength** | Lift gloves (3, 50) → Power belt (6, 220) → Mech arms (8, 480) | Bigger boxes. The two steel arms fill half a shelf in one go |
-| **Scan gun** | Scan gun (2, 45) → Twin scanner (13, 650) | Faster checkout |
-| **Coin magnet** | Coin magnet (4, 70) → Big magnet (15, 700) | Tips fly to John |
-| **Spin tie** | Spin tie (4, 90) → Party tie (17, 800) | People wait longer |
-| **Long arm** | Long arm (6, 240) | Gets the box from the back room while John stays where he is |
-| **Spy specs** | Spy specs (7, 160) | Crosses out one wrong comic when somebody asks |
-| **Robot** | Robot broom (7, 300) → Robot helper (11, 560) | Sweeps by itself, later brings tips and mends comics |
-| **Copter cap** | Copter cap (10, 580) | John flies over long ways |
+| **Shoes** | Runners (2, a present) → Spring shoes (3, 60) → Skates (5, 140) → Rocket skates (9, 520) → Hover shoes (70, 9,000) | John gets faster, and moves in a new way each time |
+| **Strength** | Lift gloves (3, 50) → Power belt (6, 220) → Mech arms (8, 480) → Titan arms (62, 7,000) | Bigger boxes. The steel arms fill half a shelf in one go |
+| **Scan gun** | Scan gun (2, 45) → Twin scanner (13, 650) → Star scanner (55, 5,200) | Faster checkout |
+| **Coin magnet** | Coin magnet (4, 70) → Big magnet (15, 700) → Gold magnet (68, 8,000) | Tips fly to John, later they are worth more |
+| **Tie** | Spin tie (4, 90) → Party tie (17, 800) → Disco tie (59, 6,000) | People wait longer |
+| **Long arm** | Long arm (6, 240) → Broom hand (33, 1,700) | Gets the box from the back room while John stays where he is, later it sweeps |
+| **Spy specs** | Spy specs (7, 160) → X-ray specs (29, 1,500) | Crosses out one wrong comic, later looks into bags |
+| **Robot broom** | Robot broom (7, 300) → Robot helper (11, 560) → Robot champion (88, 14,000) | Sweeps by itself, brings tips and mends comics |
+| **Copter cap** | Copter cap (10, 580) → Twin copter (27, 1,400) → Jet pack (75, 10,000) | John flies over long ways |
+| **Tools** | Tool belt (19, 650) → Auto wrench (47, 3,600) | Repairs go faster and robots break less often |
+| **Stacker** | Stacker (25, 1,300) → Super stacker (57, 6,000) | A small forklift that fills the shelves |
+| **Slow watch** | Slow watch (35, 1,900) → Time watch (78, 11,000) | Everybody slows down, except John |
+| **Watch drone** | Watch drone (38, 2,100) → Drone with a lamp (66, 7,500) | Finds thieves from above |
+| **Tea robot** | Tea robot (45, 3,200) → Tea robot deluxe (83, 13,000) | Serves tea along the line, so people wait longer |
+| **Hero suit** | Hero suit (85, 15,000) → Cape (95, 22,000) | Everybody is a bit happier, later tips count double |
+
+**Robots** have a will of their own. They wear out, sometimes they go crazy, and then somebody has to repair them.
 
 **Tips.** Happy customers drop coins. Tap them, or let the magnet do it. Five happy customers in a row, and everybody leaves more.
 
@@ -79,20 +87,20 @@ John has no skill points. He buys things, and you see each of them on him. The n
 
 ## The chapters
 
-*Costs* means everything you own is switched on. AC and heater never run together. *Left* is what you keep per minute after buying comics and paying the costs, from the first to the last level of the chapter.
+| Levels | Chapter | New | New trouble | XP per level |
+|---|---|---|---|---|
+| **1–10** | Open for business | Checkout, sweeping, questions, bargain bin | You do everything alone, and school classes leave trash | 12 to 160 |
+| **11–20** | Hot in here | AC, reading corner, second shelf, hungry bin, first theme days | Summer heat, worn comics, a stray cat, a shelf that falls | 170 to 290 |
+| **21–30** | Help wanted | Heater, jukebox, first people to hire, comic con | Winter, rude customers, leaks, lost children | 300 to 390 |
+| **31–40** | Push the wall | Moving walls and furniture, action figures, the first two shelves in the middle, hero mirror, thermostat | Thieves, higher rent, narrow aisles | 396 to 450 |
+| **41–50** | Ask the expert | Coffee bar, old comics desk, **figure room**, street festival | The fuse box, spilled coffee, fake treasures | 456 to 510 |
+| **51–60** | Across the street | Second checkout, third middle shelf, famous artists | A big chain store opens opposite | 516 to 570 |
+| **61–70** | Behind glass | **Event hall** with a stage, glass case | Secret critics, big crowds | 576 to 630 |
+| **71–80** | The big store | The big wall moves, arcade corner, **staff office** | Noise, and a very strange visitor | 636 to 690 |
+| **81–90** | By John | Print corner for John's own comic, manager, hero suit | The most expensive things in the game | 696 to 750 |
+| **91–100** | The last page | Packing table for internet orders, cape | Everything at once, and a company that wants to buy the store | 756 to 810 |
 
-| Levels | Chapter | New features | New trouble | XP per level | Costs / min | Left / min |
-|---|---|---|---|---|---|---|
-| **1–10** | Open for business | One shelf, checkout, sweeping, answering questions, bargain bin | You do everything alone | 12 to 160 | 4 | 20 to 39 |
-| **11–20** | Hot in here | AC, reading corner, second shelf, ordering new series | Summer heat, and comics wear out when people read them | 170 to 290 | 20 | 28 to 47 |
-| **21–30** | Help wanted | Heater, first cashier, music | Winter, wages, and the first rude customers | 310 to 440 | 36 | 37 to 59 |
-| **31–40** | Push the wall | Moving walls and furniture, action figure shelf | Thieves, higher rent, traffic jams if the layout is bad | 460 to 610 | 47 | 57 to 82 |
-| **41–50** | Ask the expert | Comic expert, coffee machine, desk for buying old comics | The fuse box, spilled coffee, fake rare issues | 620 to 790 | 70 | 69 to 97 |
-| **51–60** | Across the street | Second checkout and cashier, window display | A big chain store opens opposite | 810 to 980 | 88 | 91 to 128 |
-| **61–70** | Behind glass | Glass case for rare comics, event stage, stocker | Secret critics, and big crowds on event nights | 1,000 to 1,190 | 108 | 126 to 161 |
-| **71–80** | The big store | The walls move again, arcade corner, cleaner | Noise against readers, and staff who argue | 1,210 to 1,410 | 138 | 145 to 189 |
-| **81–90** | By John | Print corner for John's own comic, manager | Letting somebody else run your store | 1,430 to 1,640 | 171 | 178 to 227 |
-| **91–100** | The last page | Online orders with a courier, street festival | Everything at once, and a company that wants to buy the store | 1,660 to 1,880 | 183 | 238 to 265 |
+The rooms are in bold.
 
 ## Costs per minute
 
@@ -100,31 +108,39 @@ Costs run only while the store is open. When you close the game, nothing is char
 
 **Everything that uses power has a switch.** The heater costs 10 a minute, but only when it is on. Turning it off for a warm hour is a real decision.
 
-All prices are in dollars, for the first star. The second star costs half the price again, the third star the full price. These are first numbers, to be tuned when we play.
+All prices are in dollars, for the first star. The second star costs half the price again, the third star the full price.
 
-| From level | Feature | Price | Cost per minute | What it does |
-|---|---|---|---|---|
-| 1 | Rent and lights | – | 4 | You have this from day one |
-| 1 | Bargain bin | 100 | – | Sells worn comics cheaply |
-| 11 | AC | 600 | 12 | Needed in summer |
-| 11 | Reading corner | 300 | 2 | More satisfaction, more worn comics |
-| 11 | Second shelf | 500 | 2 | Room for more kinds of comics |
-| 21 | Heater | 900 | 10 | Needed in winter |
-| 21 | Music | 350 | 1 | People wait longer without complaining |
-| 31 | Action figure shelf | 1,500 | 3 | Fewer sales, much more money each |
-| 31 | More space, step 1 | 3,000 | 8 | Move the walls, pay more rent |
-| 41 | Coffee machine | 2,200 | 4 | Earns extra, but cups end up everywhere |
-| 41 | Desk for old comics | 1,500 | 1 | People sell you theirs. Some are treasures, some are fake |
-| 51 | Second checkout | 4,000 | 2 | Two lines. Needs a second cashier |
-| 51 | Window display | 2,500 | 1 | You choose who comes in: horror fans, kids, collectors |
-| 61 | Glass case | 5,000 | 3 | Shows rare comics. Collectors travel for it |
-| 61 | Event stage | 6,000 | 3 | Signings, drawing nights, launches |
-| 71 | More space, step 2 | 10,000 | 14 | The big store |
-| 71 | Arcade corner | 6,500 | 6 | Brings a younger crowd and noise |
-| 81 | Print corner | 16,000 | 5 | Prints and sells John's own comic |
-| 91 | Online orders | 20,000 | 12 | A courier picks up what you pack |
+| From level | Feature | Price | Cost per minute | Stars | What it does |
+|---|---|---|---|---|---|
+| 1 | Rent and lights | – | 4 | – | You have this from day one |
+| 1 | Bargain bin | 100 | – | 3 | Sells worn comics cheaply |
+| 11 | AC | 600 | 12 | 3 | Cools the store. Only for hot days |
+| 11 | Reading corner | 300 | 2 | 3 | Two chairs. Happier readers, more worn comics |
+| 11 | Second shelf | 500 | 2 | 1 | Room for sci-fi and horror |
+| 16 | Hungry bin | 220 | – | 3 | Children love to feed it. It also eats what lies around |
+| 21 | Heater | 900 | 10 | 3 | Warms the store. Only for cold days |
+| 21 | Jukebox | 350 | 1 | 3 | People wait longer without complaining |
+| 31 | Action figure shelf | 1,500 | 3 | 3 | Few people buy one, but each figure brings $45 |
+| 31 | Top 10 shelf | 900 | 2 | 3 | In the middle of the store. Many people take one more comic on the way |
+| 31 | More space | 3,000 | 8 | 3 | The window wall moves out. Room for more people, and more rent |
+| 34 | Hero mirror | 900 | – | 3 | Everybody looks like a hero in it. Smiles for free |
+| 37 | New arrivals shelf | 1,500 | 1 | 1 | A second shelf in the middle. It holds as much as the first one |
+| 40 | Thermostat | 1,200 | – | 1 | Switches AC and heater by itself, and never at the wrong time |
+| 41 | Coffee bar | 2,200 | 4 | 3 | People buy a cup and stay in a good mood. Some spill it |
+| 43 | Old comics desk | 1,500 | 1 | 3 | People bring treasures from the attic. Or fakes |
+| 46 | Figure room | 3,000 | 4 | 3 | A room only for action figures, with a table for eight more |
+| 51 | Second checkout | 4,000 | 2 | 2 | A second line. Somebody has to stand behind it |
+| 54 | Classics shelf | 3,200 | 1 | 1 | And a third one beside them |
+| 61 | Glass case | 5,000 | 3 | 3 | First issues for serious collectors. Real old comics go in here |
+| 62 | Event hall | 5,000 | 6 | 3 | The biggest room there is, for music and shows. Behind the wall with the comics |
+| 63 | Stage | 6,000 | 3 | 3 | Signings, songs, drawing battles. Tap it to start a show |
+| 71 | The big wall | 9,000 | 12 | 3 | The wall behind the comics moves out too |
+| 73 | Arcade corner | 6,500 | 6 | 3 | Old games, new coins. Sometimes one of them needs a kick |
+| 78 | Staff office | 3,500 | 2 | 1 | Very small, and only for the team. The printer and the packing table go in here |
+| 81 | Print corner | 12,000 | 5 | 3 | John prints his own comic. Somebody has to buy it first |
+| 91 | Packing table | 16,000 | 8 | 3 | Orders from the internet. Pack them before the courier is here |
 
-**Staff, per minute:** cleaner 10, stocker 14, cashier 15, comic expert 18, manager 28.
+Wages are in the table under [Staff](#staff).
 
 ## Comics
 
@@ -168,6 +184,27 @@ At level 51 a big chain store opens opposite. It is cheaper, and for a while you
 
 You can also stay cold and fight on prices. It works, but the festival will be smaller.
 
+## Events and surprises
+
+**Theme days** are your choice. Book one in the evening and the whole store changes for a day, with costumes and a longer line: Manga day (from level 12), heroes, horror, space, winter, retro, comic con (30) and the street festival (45). Nobody has to have one.
+
+**Surprises** come by themselves, one a day at first and never more than three. There are never two accidents on one day.
+
+| From level | What happens |
+|---|---|
+| 8 | A school class comes in. Clean up after them in time and there is a reward |
+| 12 | A rich collector buys a lot, if the shelves are full |
+| 16 | A stray cat. Keep it, and it lives in the store |
+| 18 | A shelf falls over |
+| 24 | A leak in the ceiling |
+| 27 | A lost child looks for the parents |
+| 36 | Somebody films the store |
+| 41 | A blown fuse. The lights go out |
+| 43 | Somebody sells a treasure from the attic, or a fake |
+| 55 | A famous artist, and everybody wants an autograph |
+| 61 | A secret critic |
+| 77 | Is that a costume? |
+
 ## Seasons
 
 A season lasts 7 days. You start in spring.
@@ -181,19 +218,36 @@ The first summer starts when you reach level 11, and the heater opens just befor
 
 ## Building and moving walls
 
-In the evening the store becomes a floor plan. You can drag shelves, the checkout and the walls, one floor square at a time.
+In the evening the store becomes a floor plan. From level 31 you can drag shelves, the checkout and the walls, one floor square at a time. **Tidy up** finds a good place for everything by itself.
 
 People walk in straight lines, so your layout matters. A narrow aisle makes a traffic jam. A checkout next to the door blocks everyone who wants to come in.
 
+### Rooms and doors
+
+| Room | From level | Where | What goes in |
+|---|---|---|---|
+| **Figure room** | 46 | At the front of the store. It can move next to the front door | The figure shelf, and a table for eight more figures |
+| **Event hall** | 62 | Behind the long shelf. The first door is to the right of the shelf | Stage, dance floor, arcade corner, jukebox, giant covers and comic statues. There are more of them with every star |
+| **Staff office** | 78 | Behind the checkout, very small, with a STAFF ONLY sign | Print corner and packing table. Customers never go in |
+
+You choose the doors, but not anywhere. Each room has a few places where a door fits. Tap one to open it, tap it again to wall it up. A room always keeps at least one door, and furniture makes way for a new one.
+
 ## Staff
 
-You hire people one by one. Each has **one strength and one odd habit**, for example:
+You hire people one by one. Each of them is good at one thing and a little strange in another.
 
-- Knows every horror comic, but starts reading when nobody is looking.
-- The fastest cashier in town, but never smiles.
-- Keeps the shelves perfect, but only by color.
+| Who | Job | From level | To hire | Wage per minute | Good at | Odd habit |
+|---|---|---|---|---|---|---|
+| Mia | Cashier | 21 | 400 | 12 | Serves the checkout, so John is free. | Names every coin. |
+| Gus | Cleaner | 26 | 500 | 7 | Sweeps, mops and empties the bin. | Whistles only sad songs. |
+| Bruno | Guard | 34 | 900 | 10 | Watches bags and calms rude people. | Cries at love stories. |
+| Ines | Comic expert | 42 | 1,400 | 13 | Answers questions and knows every fake. | Reads the last page first. |
+| Pip | Mechanic | 48 | 1,800 | 10 | Fixes robots, pipes, shelves and fuses. | Says good night to every robot. |
+| Theo | Second cashier | 52 | 2,000 | 13 | Runs the second checkout. | Folds every receipt into a crane. |
+| Nora | Stocker | 56 | 2,400 | 12 | Keeps every shelf full. | Sorts by color of the hero's boots. |
+| Vera | Manager | 82 | 8,000 | 24 | Does whatever nobody else is doing. | Counts everything twice. Twice. |
 
-They get better with time. If you never give them a break, they get slow and then they quit.
+Before the store opens, everybody gets their own part of it ready.
 
 ## What makes this game special
 
@@ -212,6 +266,13 @@ They get better with time. If you never give them a break, they get slow and the
 
 You can't lose the store. At zero money, things switch off by themselves, the most expensive first, and the staff go home early. You feel it in the satisfaction, and you climb back up.
 
+## Not in the iOS game yet
+
+- **New Comic Day**, and choosing how many copies of a big release to order.
+- **Regulars who come back** years later.
+- **The store across the street** has only its first day. The four steps to friendship are still a plan.
+- New series, crime comics and old classics. The game has superhero, manga, sci-fi and horror.
+
 ## Still open
 
 1. Do you like the story of the woman who drew at night, or should it be somebody else?
@@ -225,11 +286,11 @@ How much XP you need to pass each level. A normal customer gives about 7.
 |---|---|---|---|---|---|---|---|---|---|---|
 | **1–10** | 12 | 24 | 36 | 50 | 65 | 80 | 100 | 120 | 140 | 160 |
 | **11–20** | 170 | 185 | 200 | 210 | 225 | 235 | 250 | 265 | 280 | 290 |
-| **21–30** | 310 | 320 | 340 | 350 | 370 | 380 | 400 | 410 | 430 | 440 |
-| **31–40** | 460 | 470 | 490 | 510 | 520 | 540 | 560 | 570 | 590 | 610 |
-| **41–50** | 620 | 640 | 660 | 680 | 700 | 710 | 730 | 750 | 770 | 790 |
-| **51–60** | 810 | 820 | 840 | 860 | 880 | 900 | 920 | 940 | 960 | 980 |
-| **61–70** | 1,000 | 1,020 | 1,040 | 1,060 | 1,080 | 1,100 | 1,120 | 1,140 | 1,170 | 1,190 |
-| **71–80** | 1,210 | 1,230 | 1,250 | 1,270 | 1,290 | 1,320 | 1,340 | 1,360 | 1,380 | 1,410 |
-| **81–90** | 1,430 | 1,450 | 1,470 | 1,500 | 1,520 | 1,540 | 1,570 | 1,590 | 1,610 | 1,640 |
-| **91–100** | 1,660 | 1,680 | 1,710 | 1,730 | 1,750 | 1,780 | 1,800 | 1,830 | 1,850 | 1,880 |
+| **21–30** | 300 | 310 | 320 | 330 | 340 | 350 | 360 | 370 | 380 | 390 |
+| **31–40** | 396 | 402 | 408 | 414 | 420 | 426 | 432 | 438 | 444 | 450 |
+| **41–50** | 456 | 462 | 468 | 474 | 480 | 486 | 492 | 498 | 504 | 510 |
+| **51–60** | 516 | 522 | 528 | 534 | 540 | 546 | 552 | 558 | 564 | 570 |
+| **61–70** | 576 | 582 | 588 | 594 | 600 | 606 | 612 | 618 | 624 | 630 |
+| **71–80** | 636 | 642 | 648 | 654 | 660 | 666 | 672 | 678 | 684 | 690 |
+| **81–90** | 696 | 702 | 708 | 714 | 720 | 726 | 732 | 738 | 744 | 750 |
+| **91–100** | 756 | 762 | 768 | 774 | 780 | 786 | 792 | 798 | 804 | 810 |

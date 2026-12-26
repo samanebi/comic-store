@@ -31,6 +31,14 @@ final class SoundBox {
         bank[.zip] = make([(300, 0, 0.05, .square, 0.09), (420, 0.045, 0.05, .square, 0.09), (560, 0.09, 0.05, .square, 0.09), (740, 0.135, 0.07, .square, 0.09)])
         bank[.gift] = make([(659, 0, 0.10, .triangle, 0.26), (784, 0.09, 0.10, .triangle, 0.26), (988, 0.18, 0.10, .triangle, 0.26), (1319, 0.27, 0.5, .triangle, 0.28)])
         bank[.rush] = make([(784, 0, 0.09, .square, 0.12), (784, 0.13, 0.09, .square, 0.12), (1046, 0.26, 0.30, .square, 0.13)])
+        bank[.hush] = make([(392, 0, 0.16, .triangle, 0.26), (370, 0.17, 0.16, .triangle, 0.24), (349, 0.34, 0.16, .triangle, 0.22), (330, 0.51, 0.6, .triangle, 0.24)])
+        bank[.alarm] = make([(988, 0, 0.10, .square, 0.12), (740, 0.12, 0.10, .square, 0.12), (988, 0.24, 0.10, .square, 0.12), (740, 0.36, 0.18, .square, 0.12)])
+        bank[.crash] = make([(90, 0, 0.22, .triangle, 0.5), (0, 0, 0.34, .noise, 0.22), (160, 0.12, 0.10, .triangle, 0.3), (110, 0.22, 0.16, .triangle, 0.3)])
+        bank[.zap] = make([(1400, 0, 0.04, .square, 0.10), (300, 0.04, 0.05, .square, 0.11), (1100, 0.09, 0.04, .square, 0.10), (180, 0.13, 0.16, .square, 0.11), (0, 0, 0.24, .noise, 0.07)])
+        bank[.meow] = make([(620, 0, 0.12, .triangle, 0.22), (820, 0.08, 0.18, .triangle, 0.24), (700, 0.2, 0.16, .triangle, 0.2), (560, 0.3, 0.24, .triangle, 0.16)])
+        bank[.fix] = make([(1250, 0, 0.05, .triangle, 0.2), (620, 0.02, 0.06, .triangle, 0.2)])
+        bank[.slow] = make([(740, 0, 0.16, .sine, 0.2), (560, 0.13, 0.18, .sine, 0.2), (415, 0.28, 0.22, .sine, 0.2), (311, 0.45, 0.4, .sine, 0.2)])
+        bank[.cheer] = make([(523, 0, 0.10, .triangle, 0.2), (659, 0.07, 0.10, .triangle, 0.2), (784, 0.14, 0.12, .triangle, 0.22), (1046, 0.24, 0.32, .triangle, 0.22), (0, 0.1, 0.5, .noise, 0.05)])
         bank[.stock] = make([(420, 0, 0.04, .triangle, 0.22), (560, 0.05, 0.05, .triangle, 0.2)])
     }
     private func make(_ tones: [(Float, Float, Float, Wave, Float)]) -> AVAudioPCMBuffer {

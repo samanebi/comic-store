@@ -56,9 +56,11 @@ class Person {
     var gone = false
     var fixedWalk = false                      // ignores the floor plan (doors, stairs)
     var seated = false
+    var halted = false                         // somebody talks to them: they stop where they are and go on later
     // what shoes and hats do to the way somebody moves
     var grip: Float = 1, hurry: Float = 1                  // how quickly he gets going, how quickly his hands work
     var canFly = false
+    var rate: Float = 1                                    // the slow watch: how quickly time passes for them
     private(set) var air: Float = 0, airT: Float = 0
     private var jet: Float = 0
     var moving: Bool { track != nil }
@@ -118,7 +120,8 @@ class Person {
         sideGoal = 0; side = 0; sideV = 0
     }
     func plan(avoid more: [(V2, Float)] = []) {
-        guard let goal else { return }
+        guard var goal else { return }
+        if !world.scene.isFree(at: goal.p) { goal.p = world.scene.open(near: goal.p); self.goal = goal }          // something stands there now
         var avoid = more
         for q in world.people where q !== self && !q.moving && !q.seated { avoid.append((q.pos, 7)) }
         let h = v > 6 ? Router.heading(atan2(velocity.y, velocity.x)) : Router.heading(fig.yaw)
@@ -158,6 +161,16 @@ class Person {
         retry -= dt; ghost -= dt
         guard let t = track, !fixedWalk, ghost <= 0, air < 0.5 else { blocked = 0; return }
         let dir = t.direction(s + 4), right = V2(-dir.y, dir.x), left = t.length - s
+        if halted { pace = 0; blocked = 0; return }
+        let mine = world.lane(pos)
+        if mine == nil, priority == 0, waited < 4.5, let next = t.lane(from: s, to: min(s + 24, t.length), world), world.people.contains(where: { q in q !== self && !q.seated && world.lane(q.pos) == next && (q.track == nil || simd_dot(q.velocity, dir) < 4) }) {
+            // somebody comes through the narrow aisle: wait at this end of it
+            pace = 0; blocked = 0; waited += dt
+            if waited > 1.3, waited - dt <= 1.3 { stuck() }
+            return
+        }
+        waited = max(0, waited - dt * 0.7)
+        if mine != nil, priority == 0 { pace = 0.55; if !squeezing { squeezing = true; squeeze() } } else { squeezing = false }          // sideways between the furniture
         for q in world.people where q !== self && !q.seated {
             let d = q.pos - pos, ahead = simd_dot(d, dir), off = simd_dot(d, right)
             guard ahead > 0, ahead < 34, abs(off) < 11, ahead - 11 < left || q.moving else { continue }
@@ -166,6 +179,7 @@ class Person {
                 if abs(off) < 8 { pace = min(pace, clamp((ahead - 12) / 10) * max(0.35, min(1, along / max(1, topSpeed) + 0.15))) }
             } else if q.moving && along < -8 {                          // towards me: both step to their right
                 sideGoal = max(sideGoal, 6.5 * smooth(34, 20, ahead))
+                if mine != nil || world.lane(q.pos) != nil, abs(off) < 9, ahead < 24, q.id < id || q.priority > priority { pace = 0; squeezed = true }          // no room for two
             } else if q.moving {                                        // crossing: whoever came later slows down
                 if q.id < id || q.priority > priority, ahead < 22 { pace = min(pace, clamp((ahead - 11) / 11)) }
             } else {                                                    // standing in the way
@@ -174,8 +188,17 @@ class Person {
             }
         }
         blocked = pace < 0.12 ? blocked + dt : 0
-        if blocked > 1.1 { blocked = 0; ghost = 1.0; pace = 1 }          // never stay stuck
+        if blocked > 1.1 {                                               // never stay stuck
+            if squeezed || mine != nil { stuck() }
+            blocked = 0; ghost = 1.0; pace = 1; squeezed = false
+        }
     }
+    private var squeezed = false, waited: Float = 0
+    /// Waited for somebody in an aisle that is too narrow.
+    func stuck() {}
+    /// Goes into an aisle that is too narrow.
+    func squeeze() {}
+    private var squeezing = false
     var priority: Int { 0 }
     var patience: Float? { nil }
 
@@ -193,13 +216,15 @@ class Person {
     // a child walks in the footsteps of the parent
     weak var leader: Person?
     private var trail: [V2] = []
-    private func leaveTrail() { if trail.last.map({ simd_distance($0, pos) > 1.2 }) ?? true { trail.append(pos); if trail.count > 40 { trail.removeFirst() } } }
+    private func leaveTrail() { if trail.last.map({ simd_distance($0, pos) > 1.2 }) ?? true { trail.append(pos); if trail.count > 240 { trail.removeFirst(40) } } }
     private func follow(_ l: Person, _ dt: Float) {
         var left: Float = 17, p = l.pos
         for q in l.trail.reversed() { let d = simd_distance(p, q); if d >= left { p += (q - p) * (left / max(d, 0.001)); left = 0; break }; left -= d; p = q }
+        let gap = simd_distance(p, pos)
+        // far behind: run after them on the same way, not through the furniture
+        if gap > 26, let k = l.trail.indices.min(by: { simd_distance_squared(l.trail[$0], pos) < simd_distance_squared(l.trail[$1], pos) }) { let q = l.trail[min(l.trail.count - 1, k + 9)]; if simd_distance(q, l.pos) > 17 { p = q } }
         let d = p - pos, far = simd_length(d)
-        if far > 60 { pos = p; return }
-        v += clamp(min(topSpeed * 1.25, far * 5) - v, -300 * dt, 220 * dt)
+        v += clamp(min(topSpeed * (gap > 60 ? 2.1 : gap > 26 ? 1.6 : 1.25), max(gap, far) * 5) - v, -300 * dt, 220 * dt)
         if far > 0.05 { pos += d / far * min(far, v * dt) }
         if v > 7, far > 0.4 { wantYaw = atan2(d.y, d.x) } else if far < 0.6 { v = min(v, 4) }
     }
@@ -207,7 +232,7 @@ class Person {
     func update(_ dt: Float) {
         var turnRate: Float = 0
         let before = pos, old = v
-        let up = canFly && !fixedWalk && track.map { $0.length > 95 && $0.length - s > 34 && s > 4 } ?? false
+        let up = canFly && !fixedWalk && track.map { $0.length > (fig.look.gear.cap > 1 ? 70 : 95) && $0.length - s > 34 && s > 4 } ?? false
         air += clamp((up ? 1 : 0) - air, -dt * 3.2, dt * 2.6); airT += dt
         fig.flying = air
         fig.work += ((act == .sort ? 1 : 0) - fig.work) * min(1, dt * 9)
@@ -215,7 +240,7 @@ class Person {
             let left = t.length - s
             // slow down for the end and for corners, softly
             let here = t.direction(s), next = t.direction(min(t.length, s + 13)), bend = acos(clamp(simd_dot(here, next), -1, 1))
-            var want = topSpeed * pace * (1 + 0.3 * air) * (1 - 0.30 * min(1, bend / 1.4))
+            var want = topSpeed * pace * (1 + (0.2 + 0.14 * Float(fig.look.gear.cap)) * air) * (1 - 0.30 * min(1, bend / 1.4))
             let look = t.direction(min(t.length, s + 5))
             wantYaw = atan2(look.y, look.x)
             let off = abs(Self.diff(wantYaw, fig.yaw))
@@ -267,10 +292,10 @@ class Person {
             var g = wheels ? Gait.glide(phase: phase, lean: 7 + 9 * min(1, speed / 110), power: smooth(6, 40, speed))
                 : Gait.pose(phase: phase, stride: cycle * View3D.floor / fig.look.size, amount: 1, lean: 3 + 3 * r + 6 * run, arms: 0.75 + 0.35 * r + 0.3 * run, bounce: fig.look.bounce, run: run)
             if springs { g.hop += 6.5 * run * Gait.flight(phase) }
-            if air > 0.01 { let k = air * air * (3 - 2 * air); g = Pose.mix(g, Gait.fly(airT, lean: 16 + 10 * min(1, v / 130)), k); g.hop += 15 * k + 1.2 * sin(airT * 4) * k }
+            if air > 0.01 { let k = air * air * (3 - 2 * air); g = Pose.mix(g, Gait.fly(airT, lean: 16 + 10 * min(1, v / 130)), k); g.hop += (15 + 5 * Float(max(0, fig.look.gear.cap - 1))) * k + 1.2 * sin(airT * 4) * k }
             switch fig.held {
             case .box: g = Actions.carry(g)
-            case .comic, .book: g = Actions.withComic(g)
+            case .comic, .book, .toy: g = Actions.withComic(g)
             case .bag: g.handL = g.handL * 0.35 + V3(1.5, 1.4, -19.4) * 0.65
             case .broom: let q = Actions.pose(.sweep, 0.24, held: .broom); g.handL = q.handL; g.handR = q.handR; g.elbow = q.elbow
             default: break
@@ -284,7 +309,7 @@ class Person {
         if wheels, speed > 60, air < 0.5 {                             // little marks behind the wheels, flames behind the jets
             jet -= dt
             if jet < 0 {
-                let d = V2(cos(fig.yaw), sin(fig.yaw)), hot = fig.look.gear.shoes > 3
+                let d = V2(cos(fig.yaw), sin(fig.yaw)), hot = fig.look.gear.shoes == 4
                 jet = hot ? 0.03 : 0.09
                 world.trail(V3(pos.x - d.x * 5, pos.y - d.y * 5, 2.5), back: -d, hot: hot)
             }
@@ -292,11 +317,11 @@ class Person {
         fig.lookAt = track != nil ? clamp(turnRate * 0.16, -0.5, 0.5) : 0
         fig.update(p, dt: dt, velocity: velocity, turnRate: turnRate)
 
-        let inside = pos.x < 276 && (pos.x < 183 || pos.y > 201)
-        let l: Float = world.sunny && world.scene.sunny(pos.x, pos.y) ? 1.13 : inside ? 1 : 0.94
+        let inside = world.scene.inside(pos)
+        let l: Float = world.dim ? 0.8 : world.sunny && world.scene.sunny(pos.x, pos.y) ? 1.13 : inside ? 1 : 0.94
         tint += (l - tint) * min(1, dt * 7)
         if let b = bubble, world.time > b.until { bubble = nil }
-        script.tick(dt)
+        if !halted { script.tick(dt) }
     }
 }
 

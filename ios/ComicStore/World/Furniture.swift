@@ -7,6 +7,7 @@ struct Furniture {
     var shadow: Float = 5
     var solid = true
     var shape: (inout Builder, inout [Ramp]) -> Void
+    func moved(_ d: V2) -> Furniture { var f = self; f.x += d.x; f.y += d.y; return f }
 
     private static let I = matrix_identity_float3x3
     private static let white = Ramp(0xfffdf6, 0xf2eada, 0xc9c4ba, 0xa39e95, 0x827e78), wood = Ramp(0xf0b878, 0xe0a05c, 0xb97d3c, 0x96642f, 0x714a22), dark = Ramp(0x5a5d66, 0x464953, 0x33353e, 0x25262e, 0x1b1d25)

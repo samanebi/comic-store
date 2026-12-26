@@ -15,29 +15,53 @@ enum Kind: Int, CaseIterable, Codable, Identifiable {
 
 /// Things John buys for himself. Every step is better than the one before.
 enum Gadget: String, CaseIterable, Codable, Identifiable {
-    case shoes, strength, scanner, magnet, tie, arm, specs, robot, cap
+    case shoes, strength, scanner, magnet, tie, arm, specs, robot, cap, tools, stacker, watch, drone, barista, suit
     struct Step { let name: String, text: String, level: Int, price: Int }
     var id: String { rawValue }
+    /// Things with a will of their own. They work, they wear out and sometimes they go crazy.
+    var isRobot: Bool { [.robot, .stacker, .drone, .barista].contains(self) }
     var steps: [Step] {
         switch self {
         case .shoes: [Step(name: "Runners", text: "John stops walking and starts running.", level: 2, price: 40),
                       Step(name: "Spring shoes", text: "Every step is a small jump. Faster again.", level: 3, price: 60),
                       Step(name: "Skates", text: "The shoes grow wheels. John glides through the store.", level: 5, price: 140),
-                      Step(name: "Rocket skates", text: "Small jets on the heels. Twice as fast as on foot.", level: 9, price: 520)]
+                      Step(name: "Rocket skates", text: "Small jets on the heels. Twice as fast as on foot.", level: 9, price: 520),
+                      Step(name: "Hover shoes", text: "No wheels, no floor, no squeaking. Just wooosh.", level: 70, price: 9000)]
         case .strength: [Step(name: "Lift gloves", text: "Bigger boxes, and the shelf fills quicker.", level: 3, price: 50),
                          Step(name: "Power belt", text: "Holds his back straight. Six comics at once.", level: 6, price: 220),
-                         Step(name: "Mech arms", text: "Two steel arms on his back. They fill half a shelf in one go.", level: 8, price: 480)]
+                         Step(name: "Mech arms", text: "Two steel arms on his back. They fill half a shelf in one go.", level: 8, price: 480),
+                         Step(name: "Titan arms", text: "Gold joints, double speed. The box is empty before it lands.", level: 62, price: 7000)]
         case .scanner: [Step(name: "Scan gun", text: "One beep and the comics are paid. Twice as fast.", level: 2, price: 45),
-                        Step(name: "Twin scanner", text: "Two beams. The line is gone before it is a line.", level: 13, price: 650)]
+                        Step(name: "Twin scanner", text: "Two beams. The line is gone before it is a line.", level: 13, price: 650),
+                        Step(name: "Star scanner", text: "Everybody at both checkouts gets one. It scans the whole pile.", level: 55, price: 5200)]
         case .magnet: [Step(name: "Coin magnet", text: "Tips nearby fly into John's pocket.", level: 4, price: 70),
-                       Step(name: "Big magnet", text: "Pulls every tip in the store, and people tip more.", level: 15, price: 700)]
+                       Step(name: "Big magnet", text: "Pulls every tip in the store, and people tip more.", level: 15, price: 700),
+                       Step(name: "Gold magnet", text: "Every tip is worth half as much again.", level: 68, price: 8000)]
         case .tie: [Step(name: "Spin tie", text: "It turns and people smile. They wait much longer.", level: 4, price: 90),
-                    Step(name: "Party tie", text: "It turns and it glows. Hardly anybody gets angry.", level: 17, price: 800)]
-        case .arm: [Step(name: "Long arm", text: "Shoots out and gets the box from the back room. John stays where he is.", level: 6, price: 240)]
-        case .specs: [Step(name: "Spy specs", text: "See through a question. One wrong comic is crossed out.", level: 7, price: 160)]
+                    Step(name: "Party tie", text: "It turns and it glows. Hardly anybody gets angry.", level: 17, price: 800),
+                    Step(name: "Disco tie", text: "Lights for the whole line. Waiting is a party now.", level: 59, price: 6000)]
+        case .arm: [Step(name: "Long arm", text: "Shoots out and gets the box from the back room. John stays where he is.", level: 6, price: 240),
+                    Step(name: "Broom hand", text: "The long arm sweeps too. Tap the trash, the arm does the rest.", level: 33, price: 1700)]
+        case .specs: [Step(name: "Spy specs", text: "See through a question. One wrong comic is crossed out.", level: 7, price: 160),
+                      Step(name: "X-ray specs", text: "See into a bag before you say something you can't take back.", level: 29, price: 1500)]
         case .robot: [Step(name: "Robot broom", text: "Rolls around and sweeps by itself.", level: 7, price: 300),
-                      Step(name: "Robot helper", text: "Quicker, brings tips to John and mends worn comics.", level: 11, price: 560)]
-        case .cap: [Step(name: "Copter cap", text: "John takes off and flies over long ways.", level: 10, price: 580)]
+                      Step(name: "Robot helper", text: "Quicker, brings tips to John and mends worn comics.", level: 11, price: 560),
+                      Step(name: "Robot champion", text: "A golden broom. Nothing stays on the floor for long.", level: 88, price: 14000)]
+        case .cap: [Step(name: "Copter cap", text: "John takes off and flies over long ways.", level: 10, price: 580),
+                    Step(name: "Twin copter", text: "Two rotors. Takes off sooner and flies faster.", level: 27, price: 1400),
+                    Step(name: "Jet pack", text: "Two bottles of comet fuel on his back. Hold on to your hat.", level: 75, price: 10000)]
+        case .tools: [Step(name: "Tool belt", text: "Broken robots, shelves and pipes are fixed twice as fast.", level: 19, price: 650),
+                      Step(name: "Auto wrench", text: "Fixes things in a blink, and robots break half as often.", level: 47, price: 3600)]
+        case .stacker: [Step(name: "Stacker", text: "A small forklift with a big heart. It fills the shelves.", level: 25, price: 1300),
+                        Step(name: "Super stacker", text: "Carries twice as much and never takes a wrong turn.", level: 57, price: 6000)]
+        case .watch: [Step(name: "Slow watch", text: "Press the button and everybody slows down. Everybody but John.", level: 35, price: 1900),
+                      Step(name: "Time watch", text: "Lasts longer and is ready again much sooner.", level: 78, price: 11000)]
+        case .drone: [Step(name: "Watch drone", text: "Hums over the shelves and beeps when something goes into a bag.", level: 38, price: 2100),
+                      Step(name: "Drone with a lamp", text: "The light finds them, and most of them give it back.", level: 66, price: 7500)]
+        case .barista: [Step(name: "Tea robot", text: "Rolls along the line with something warm. Waiting starts again.", level: 45, price: 3200),
+                        Step(name: "Tea robot deluxe", text: "Now with cake. People leave more tips.", level: 83, price: 13000)]
+        case .suit: [Step(name: "Hero suit", text: "John looks like the cover of a comic. Everybody is a bit happier.", level: 85, price: 15000),
+                     Step(name: "Cape", text: "Tips count double. Also, it is a cape.", level: 95, price: 22000)]
         }
     }
     /// What John gets when he already has `n` steps of it.
@@ -45,27 +69,77 @@ enum Gadget: String, CaseIterable, Codable, Identifiable {
 }
 
 enum Feature: String, CaseIterable, Codable, Identifiable {
-    case bin, ac, reading, shelf2, heater, music, cashier
+    case bin, ac, reading, shelf2, can, heater, music, figures, island, space, mirror, thermo, coffee, desk, till2, glass, stage, space2, arcade, print, parcels, island2, island3, figureRoom, hall, office
     var id: String { rawValue }
-    var level: Int { switch self { case .bin: 1; case .ac, .reading, .shelf2: 11; default: 21 } }
-    var name: String { switch self { case .bin: "Bargain bin"; case .ac: "AC"; case .reading: "Reading corner"; case .shelf2: "Second shelf"; case .heater: "Heater"; case .music: "Jukebox"; case .cashier: "Cashier" } }
-    var text: String {
-        switch self {
-        case .bin: "Sells worn comics cheaply"
-        case .ac: "Keeps the store cool in summer"
-        case .reading: "Two chairs. Happier readers, more worn comics"
-        case .shelf2: "Room for sci-fi and horror"
-        case .heater: "Keeps the store warm in winter"
-        case .music: "People wait longer without complaining"
-        case .cashier: "Mia serves the checkout, so John is free"
-        }
-    }
-    var price: Int { switch self { case .bin: 100; case .ac: 600; case .reading: 300; case .shelf2: 500; case .heater: 900; case .music: 350; case .cashier: 400 } }
-    var perMinute: Float { switch self { case .bin: 0; case .ac: 12; case .reading: 2; case .shelf2: 2; case .heater: 10; case .music: 1; case .cashier: 15 } }
+    struct Facts { let level: Int, price: Int, perMinute: Float, name: String, text: String }
+    private static let facts: [Feature: Facts] = [
+        .bin: Facts(level: 1, price: 100, perMinute: 0, name: "Bargain bin", text: "Sells worn comics cheaply"),
+        .ac: Facts(level: 11, price: 600, perMinute: 12, name: "AC", text: "Cools the store. Only for hot days"),
+        .reading: Facts(level: 11, price: 300, perMinute: 2, name: "Reading corner", text: "Two chairs. Happier readers, more worn comics"),
+        .shelf2: Facts(level: 11, price: 500, perMinute: 2, name: "Second shelf", text: "Room for sci-fi and horror"),
+        .can: Facts(level: 16, price: 220, perMinute: 0, name: "Hungry bin", text: "Children love to feed it. It also eats what lies around"),
+        .heater: Facts(level: 21, price: 900, perMinute: 10, name: "Heater", text: "Warms the store. Only for cold days"),
+        .music: Facts(level: 21, price: 350, perMinute: 1, name: "Jukebox", text: "People wait longer without complaining"),
+        .figures: Facts(level: 31, price: 1500, perMinute: 3, name: "Action figure shelf", text: "Few people buy one, but each figure brings $\(Plan.figurePrice)"),
+        .island: Facts(level: 31, price: 900, perMinute: 2, name: "Top 10 shelf", text: "In the middle of the store. Many people take one more comic on the way"),
+        .space: Facts(level: 31, price: 3000, perMinute: 8, name: "More space", text: "The window wall moves out. Room for more people, and more rent"),
+        .mirror: Facts(level: 34, price: 900, perMinute: 0, name: "Hero mirror", text: "Everybody looks like a hero in it. Smiles for free"),
+        .thermo: Facts(level: 40, price: 1200, perMinute: 0, name: "Thermostat", text: "Switches AC and heater by itself, and never at the wrong time"),
+        .coffee: Facts(level: 41, price: 2200, perMinute: 4, name: "Coffee bar", text: "People buy a cup and stay in a good mood. Some spill it"),
+        .desk: Facts(level: 43, price: 1500, perMinute: 1, name: "Old comics desk", text: "People bring treasures from the attic. Or fakes"),
+        .till2: Facts(level: 51, price: 4000, perMinute: 2, name: "Second checkout", text: "A second line. Somebody has to stand behind it"),
+        .glass: Facts(level: 61, price: 5000, perMinute: 3, name: "Glass case", text: "First issues for serious collectors. Real old comics go in here"),
+        .stage: Facts(level: 63, price: 6000, perMinute: 3, name: "Stage", text: "Signings, songs, drawing battles. Tap it to start a show"),
+        .space2: Facts(level: 71, price: 9000, perMinute: 12, name: "The big wall", text: "The wall behind the comics moves out too"),
+        .arcade: Facts(level: 73, price: 6500, perMinute: 6, name: "Arcade corner", text: "Old games, new coins. Sometimes one of them needs a kick"),
+        .print: Facts(level: 81, price: 12000, perMinute: 5, name: "Print corner", text: "John prints his own comic. Somebody has to buy it first"),
+        .parcels: Facts(level: 91, price: 16000, perMinute: 8, name: "Packing table", text: "Orders from the internet. Pack them before the courier is here"),
+        .island2: Facts(level: 37, price: 1500, perMinute: 1, name: "New arrivals shelf", text: "A second shelf in the middle. It holds as much as the first one"),
+        .island3: Facts(level: 54, price: 3200, perMinute: 1, name: "Classics shelf", text: "And a third one beside them"),
+        .figureRoom: Facts(level: 46, price: 3000, perMinute: 4, name: "Figure room", text: "A room only for action figures, with a table for eight more"),
+        .hall: Facts(level: 62, price: 5000, perMinute: 6, name: "Event hall", text: "The biggest room there is, for music and shows. Behind the wall with the comics"),
+        .office: Facts(level: 78, price: 3500, perMinute: 2, name: "Staff office", text: "Very small, and only for the team. The printer and the packing table go in here")]
+    private var facts: Facts { Self.facts[self]! }
+    var level: Int { facts.level }
+    var name: String { facts.name }
+    var text: String { facts.text }
+    var price: Int { facts.price }
+    var perMinute: Float { facts.perMinute }
+    /// How many stars it can get.
+    var most: Int { [.shelf2, .thermo, .island2, .island3, .office].contains(self) ? 1 : self == .till2 ? 2 : 3 }
     var hasSwitch: Bool { self == .ac || self == .heater || self == .music }
+    /// What has to be there first.
+    var needs: Feature? { switch self { case .stage, .arcade: .hall; case .print, .parcels: .office; case .figureRoom: .figures; case .island2: .island; case .island3: .island2; default: nil } }
+    var room: Room? { switch self { case .figureRoom: .figures; case .hall: .hall; case .office: .office; default: nil } }
+    /// What stands on the floor for it.
+    var piece: Layout.Piece? { self == .reading ? .chairs : self == .music ? .jukebox : Layout.Piece(rawValue: rawValue) }
     /// First star the full price, second half of it, third the full price again.
     func price(star: Int) -> Int { star == 2 ? price / 2 : price }
     func cost(stars: Int) -> Float { perMinute * (1 - 0.1 * Float(max(0, stars - 1))) }
+}
+
+/// People John can hire. Everybody is good at one thing and a little strange in another.
+enum Staff: String, CaseIterable, Codable, Identifiable {
+    case mia, bruno, ines, pip, theo, nora, gus, vera
+    var id: String { rawValue }
+    struct Facts { let name: String, job: String, level: Int, fee: Int, wage: Float, text: String, odd: String }
+    private static let facts: [Staff: Facts] = [
+        .mia: Facts(name: "Mia", job: "Cashier", level: 21, fee: 400, wage: 12, text: "Serves the checkout, so John is free.", odd: "Names every coin."),
+        .gus: Facts(name: "Gus", job: "Cleaner", level: 26, fee: 500, wage: 7, text: "Sweeps, mops and empties the bin.", odd: "Whistles only sad songs."),
+        .bruno: Facts(name: "Bruno", job: "Guard", level: 34, fee: 900, wage: 10, text: "Watches bags and calms rude people.", odd: "Cries at love stories."),
+        .ines: Facts(name: "Ines", job: "Comic expert", level: 42, fee: 1400, wage: 13, text: "Answers questions and knows every fake.", odd: "Reads the last page first."),
+        .pip: Facts(name: "Pip", job: "Mechanic", level: 48, fee: 1800, wage: 10, text: "Fixes robots, pipes, shelves and fuses.", odd: "Says good night to every robot."),
+        .theo: Facts(name: "Theo", job: "Second cashier", level: 52, fee: 2000, wage: 13, text: "Runs the second checkout.", odd: "Folds every receipt into a crane."),
+        .nora: Facts(name: "Nora", job: "Stocker", level: 56, fee: 2400, wage: 12, text: "Keeps every shelf full.", odd: "Sorts by color of the hero's boots."),
+        .vera: Facts(name: "Vera", job: "Manager", level: 82, fee: 8000, wage: 24, text: "Does whatever nobody else is doing.", odd: "Counts everything twice. Twice.")]
+    private var facts: Facts { Self.facts[self]! }
+    var name: String { facts.name }
+    var job: String { facts.job }
+    var level: Int { facts.level }
+    var fee: Int { facts.fee }
+    var wage: Float { facts.wage }
+    var text: String { facts.text }
+    var odd: String { facts.odd }
 }
 
 enum Season: Int, Codable, CaseIterable {
@@ -77,21 +151,24 @@ enum Season: Int, Codable, CaseIterable {
 
 enum Plan {
     static let chapters = ["Open for business", "Hot in here", "Help wanted", "Push the wall", "Ask the expert", "Across the street", "Behind glass", "The big store", "By John", "The last page"]
-    /// XP to pass each level. The first ones go by quickly, so there is something new every minute.
-    static let xp: [Int] = [
-        12, 24, 36, 50, 65, 80, 100, 120, 140, 160, 170, 185, 200, 210, 225, 235, 250, 265, 280, 290, 310, 320, 340, 350, 370, 380, 400, 410, 430, 440,
-        460, 470, 490, 510, 520, 540, 560, 570, 590, 610, 620, 640, 660, 680, 700, 710, 730, 750, 770, 790, 810, 820, 840, 860, 880, 900, 920, 940, 960, 980,
-        1000, 1020, 1040, 1060, 1080, 1100, 1120, 1140, 1170, 1190, 1210, 1230, 1250, 1270, 1290, 1320, 1340, 1360, 1380, 1410, 1430, 1450, 1470, 1500, 1520, 1540, 1570, 1590, 1610, 1640,
-        1660, 1680, 1710, 1730, 1750, 1780, 1800, 1830, 1850, 1880]
-    static func need(_ level: Int) -> Int { xp[min(max(level, 1), 100) - 1] }
+    /// XP to pass each level. The first ones go by quickly, so there is something new every minute. Later a level takes about two days.
+    private static let xp: [Int] = [
+        12, 24, 36, 50, 65, 80, 100, 120, 140, 160, 170, 185, 200, 210, 225, 235, 250, 265, 280, 290, 300, 310, 320, 330, 340, 350, 360, 370, 380, 390]
+    static func need(_ level: Int) -> Int { level <= xp.count ? xp[max(level, 1) - 1] : 390 + (min(level, 100) - xp.count) * 6 }
     static func chapter(_ level: Int) -> Int { min(10, (level - 1) / 10 + 1) }
-    static let builtChapters = 3
+    static let builtChapters = 10
     static let rent: Float = 4
+    static let figurePrice = 45, figureCost = 18
+    /// Squares the wall may go out with one, two and three stars, and what each of them costs a minute.
+    static let squares = [0, 3, 5, 7], spaceRent: [Float] = [0, 3, 6, 8, 9, 10, 11, 12], squaresBack = [0, 2, 4, 6]
     /// The first days are short.
     static func dayLength(_ day: Int) -> Float { day == 1 ? 150 : day == 2 ? 200 : day == 3 ? 250 : 300 }
     static let rushLength: Float = 24
     /// What a level is worth right away.
-    static func bonus(_ level: Int) -> Int { min(100, 10 + 5 * level) }
+    static func bonus(_ level: Int) -> Int { level < 18 ? 10 + 5 * level : 100 + 10 * (level - 18) }
+    /// More people know the store with every level.
+    static func perMinute(_ level: Int) -> Float { 4.4 + 0.10 * Float(min(level, 45)) + 0.05 * Float(max(0, level - 45)) }
+    static func guests(_ level: Int) -> Int { min(24, 11 + max(0, level - 30) / 7) }
 }
 
 enum Mood: String, CaseIterable { case sad, funny, scary, exciting, cozy, strange }

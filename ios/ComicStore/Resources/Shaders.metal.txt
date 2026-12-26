@@ -16,9 +16,8 @@ struct Uniforms {
     float4 outside;     // light on the street
     float4 inside;      // light in the store
     float4 place;       // c0, r0, ox, oy
-    float4 place2;      // g, unused
-    float4 glowA;       // how strongly each tappable place lights up
-    float4 glowB;
+    float4 place2;      // g, how far the window wall went out, -, how far the shelf wall went out
+    float4 glow[6];     // how strongly each tappable place lights up
 };
 
 struct Instance {
@@ -73,9 +72,6 @@ static inline float3 worldOf(int2 i, float depth, constant Uniforms &u) {
     float c = float(i.x) + u.place.x + 0.5, r = float(i.y) + u.place.y + 0.5, d = depth + 1.5, s = 2.0 * (r + d) / 3.0;
     return float3((s + c) * 0.5 - u.place.z, (s - c) * 0.5 - u.place.w, d - s - u.place2.x);
 }
-static inline float isInside(float3 w) {
-    return (w.x > -9 && w.y > -72 && w.y < 299 && w.x < 278 && (w.x < 183 || w.y > 203)) ? 1.0 : 0.0;
-}
 
 fragment float4 sceneFragment(SceneV in [[stage_in]], constant Uniforms &u [[buffer(0)]],
                               texture2d<float> color [[texture(0)]], texture2d<ushort> data [[texture(1)]]) {
@@ -90,10 +86,9 @@ fragment float4 sceneFragment(SceneV in [[stage_in]], constant Uniforms &u [[buf
         float3 light = u.outside.rgb;
         if (c.a > 0.5 && all(i >= 0) && all(i < hi)) {
             ushort4 d = data.read(uint2(i));
-            float3 w = worldOf(i, float(d.x), u);
-            light = mix(u.outside.rgb, u.inside.rgb, isInside(w));
+            light = (d.z & 2) ? u.inside.rgb : u.outside.rgb;
             if (d.w > 0) {
-                float g = d.w < 5 ? u.glowA[d.w - 1] : u.glowB[d.w - 5];
+                float g = u.glow[(d.w - 1) / 4][(d.w - 1) % 4];
                 c.rgb = mix(c.rgb, float3(1.0, 0.98, 0.86), g);
             }
         }
@@ -145,8 +140,7 @@ fragment float4 spriteFragment(VOut in [[stage_in]], constant Uniforms &u [[buff
             if (z + 3.0 < float(d.x)) continue;             // behind the counter, a wall, a door
             float g = s.color.r;
             c.rgb = min(c.rgb * float3(g, 1.0 + (g - 1.0) * 0.86, 1.0 + (g - 1.0) * 0.4), c.a);
-            float3 w = float3(s.extra.z, s.extra.w, 0);
-            c.rgb *= mix(u.outside.rgb, u.inside.rgb, isInside(w));
+            c.rgb *= mix(u.outside.rgb, u.inside.rgb, s.color.g);
             if (float(d.y) > z + 4.0) c.rgb = c.rgb * 0.82 + float3(0.145, 0.161, 0.173) * c.a;
             c *= s.color.a;
         } else if (kind == 1) {                            // soft shadow, moves with the person, only on the floor

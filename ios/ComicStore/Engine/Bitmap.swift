@@ -1,9 +1,24 @@
 import Foundation
 
 enum Icon: String, CaseIterable {
-    case needBox, full, ok, none, no, buy, angry, comic, ask, happy, soso, dirt, cold, hot, love, rude, sorry, sleep, box
+    case wrench, plug, drop, star, cup, cry, page, song, parcel, coin, camera, paw, trash, spark
+    case needBox, full, ok, none, no, buy, angry, comic, ask, happy, soso, dirt, cold, hot, love, rude, sorry, sleep, box, eyes, figure, jam, hush
     var rows: [String] {
         switch self {
+        case .wrench: [".ss...ss.", ".ss...ss.", ".sssssss.", "...sss...", "...sss...", "...sss...", "....s...."]
+        case .plug: [".....yy..", "....yy...", "...yy....", "..yyyyy..", "....yy...", "...yy....", "..yy....."]
+        case .drop: ["....c....", "...ccc...", "...ccc...", "..ccccc..", "..cwccc..", "..cwccc..", "...ccc..."]
+        case .star: ["....y....", "...yyy...", "yyyyyyyyy", ".yyyyyyy.", "..yyyyy..", ".yyy.yyy.", ".yy...yy."]
+        case .cup: ["...s..s..", "..s..s...", ".kkkkkk..", ".kbbbbkkk", ".kbbbbk.k", ".kbbbbkkk", "..kkkk..."]
+        case .cry: [".........", "..k...k..", ".ck...kc.", ".c.....c.", ".c.kkk.c.", "..k...k..", "........."]
+        case .page: ["..kkkkk..", "..kwwwkk.", "..kwuwwk.", "..kwuuwk.", "..kwwwwk.", "..k.w.wk.", "...k.k.k."]
+        case .song: ["....uuuu.", "....u..u.", "....u..u.", "....u..u.", "..uuu.uu.", ".uuuuuuu.", "..uu..u.."]
+        case .parcel: [".........", ".bbbtbbb.", ".bbbtbbb.", ".ttttttt.", ".bbbtbbb.", ".bbbtbbb.", ".bbbtbbb."]
+        case .coin: ["...yyy...", "..yyyyy..", ".yywwyyy.", ".yywyyyy.", ".yywyyyy.", "..yyyyy..", "...yyy..."]
+        case .camera: [".........", "..kk.....", "kkkkkkk.k", "kkkkkkkkk", "kkkkkkkkk", "kkkkkkk.k", "........."]
+        case .paw: ["..b...b..", ".bb.b.bb.", ".b.bbb.b.", "..bbbbb..", ".bbbbbbb.", ".bbbbbbb.", "..bb.bb.."]
+        case .trash: ["...kkk...", ".kkkkkkk.", ".........", "..kskks..", "..kskks..", "..kskks..", "..kkkkk.."]
+        case .spark: ["....o....", ".o..o..o.", "..o...o..", "oo..y..oo", "..o...o..", ".o..o..o.", "....o...."]
         case .needBox: [".........", ".bbbbbbb.", ".bbtttbb.", ".bbtttbb.", ".bbbbbbb.", ".bbbbbbb.", ".bbbbbbb."]
         case .box: ["....g....", "...ggg...", "..ggggg..", ".bbbgbbb.", ".bbbgbbb.", ".bbbbbbb.", ".bbbbbbb."]
         case .full: [".bbbbb..r", ".bbtbb.rr", ".bbtbbrr.", ".bbbbrr..", ".bbbrrb..", ".b.rrbb..", "..rr....."]
@@ -22,10 +37,14 @@ enum Icon: String, CaseIterable {
         case .love: [".rr...rr.", "rrrr.rrrr", "rrrrrrrrr", ".rrrrrrr.", "..rrrrr..", "...rrr...", "....r...."]
         case .rude: ["r.r...r.r", ".r.....r.", "r.r...r.r", ".........", "..rrrrr..", ".r.r.r.r.", "..rrrrr.."]
         case .sorry: [".........", "..k...k..", "..k...kc.", ".......c.", "..kkkkk..", ".k.....k.", "........."]
+        case .eyes: [".........", ".kkk.kkk.", "k..kkk..k", "k.uuk.uuk", "k.uuk.uuk", ".kkk.kkk.", "........."]
+        case .figure: ["...ttt...", "r..ttt...", ".r.rrr...", "..rrrrrr.", "...rrr..r", "...u.u...", "..uu.uu.."]
+        case .jam: [".........", ".u..r....", "uuu.rr.rr", ".uuurrrrr", "uuu.rr.rr", ".u..r....", "........."]
+        case .hush: [".........", ".........", ".........", ".kk.kk.kk", ".kk.kk.kk", ".........", "........."]
         case .sleep: [".uuuuu...", "....u....", "...u.....", ".uuuuu...", "......uuu", ".......u.", "......uuu"]
         }
     }
-    static let ink: [Character: UInt32] = ["b": 0xc98f52, "t": 0xf0dcae, "r": 0xcf3f33, "g": 0x2f8f5b, "k": 0x23385f, "y": 0xe8a92a, "w": 0xffffff, "u": 0x2468b4, "c": 0x4fb0e0, "o": 0xf07a2a]
+    static let ink: [Character: UInt32] = ["b": 0xc98f52, "t": 0xf0dcae, "r": 0xcf3f33, "g": 0x2f8f5b, "k": 0x23385f, "y": 0xe8a92a, "w": 0xffffff, "u": 0x2468b4, "c": 0x4fb0e0, "o": 0xf07a2a, "s": 0x7c8a99]
 }
 
 /// A small hand-set drawing.
@@ -81,7 +100,11 @@ struct Bitmap {
         let sets: [[(Int, Int, Int, UInt32)]] = [
             [(4, 3, 3, 0xf2eada), (5, 4, 2, 0xded7c9), (12, 6, 4, 0xfffdf6), (13, 7, 2, 0xc6c3bc), (8, 9, 2, 0xf2eada), (16, 3, 1, 0x9c6b41), (2, 7, 1, 0x9c6b41)],
             [(5, 4, 3, 0x8a5a34), (4, 5, 2, 0x8a5a34), (12, 3, 3, 0x8a5a34), (13, 4, 2, 0x8a5a34), (9, 8, 3, 0x8a5a34), (8, 9, 2, 0x8a5a34), (16, 7, 3, 0x8a5a34), (17, 8, 2, 0x8a5a34)],
-            [(6, 5, 4, 0xcf3f33), (7, 6, 3, 0xa8322a), (13, 4, 2, 0xf2eada), (11, 8, 3, 0xe8a92a), (4, 8, 1, 0x9c6b41), (16, 8, 1, 0x9c6b41), (18, 5, 1, 0x9c6b41)]]
+            [(6, 5, 4, 0xcf3f33), (7, 6, 3, 0xa8322a), (13, 4, 2, 0xf2eada), (11, 8, 3, 0xe8a92a), (4, 8, 1, 0x9c6b41), (16, 8, 1, 0x9c6b41), (18, 5, 1, 0x9c6b41)],
+            [(5, 4, 5, 0xe58aa0), (4, 5, 2, 0xe58aa0), (6, 5, 3, 0xfffdf6), (9, 5, 2, 0xe58aa0), (5, 6, 5, 0xc04d76), (14, 7, 4, 0xffdc62), (13, 8, 3, 0xf2b92c), (16, 3, 1, 0x5fd8cc)],
+            [(4, 6, 7, 0x4fb0e0), (4, 7, 7, 0x2468b4), (11, 6, 2, 0xfffdf6), (12, 5, 3, 0xcf3f33), (15, 4, 1, 0xcf3f33), (7, 3, 2, 0xe8a92a)],
+            [(6, 4, 4, 0xf2b92c), (5, 5, 6, 0xf2b92c), (6, 6, 4, 0xa56c44), (13, 6, 4, 0x63b553), (12, 7, 3, 0x488f41), (15, 3, 2, 0xfffdf6), (3, 8, 2, 0xcf3f33)],
+            [(6, 2, 9, 0x9ccfe8), (4, 3, 14, 0x8cc4e2), (3, 4, 16, 0x8cc4e2), (2, 5, 18, 0x7fb9da), (3, 6, 16, 0x7fb9da), (5, 7, 13, 0x73add0), (8, 8, 8, 0x73add0), (7, 3, 4, 0xe6f6ff), (6, 4, 2, 0xe6f6ff), (13, 6, 2, 0xc4e6f6)]]
         for (x, y, w, c) in sets[k % sets.count] { b.fill(x, y, w, 1, c) }
         return b
     }

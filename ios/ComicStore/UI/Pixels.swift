@@ -137,11 +137,11 @@ struct Card: ViewModifier {
 extension View { func card(_ fill: Color = Paint.paper, radius: CGFloat = 9, line: CGFloat = 2.5, drop: CGFloat = 3) -> some View { modifier(Card(fill: fill, radius: radius, line: line, drop: drop)) } }
 
 struct ChunkyButton: ButtonStyle {
-    var fill = Paint.paper, text = Paint.navy, wide = false, size: CGFloat = 17
+    var fill = Paint.paper, text = Paint.navy, wide = false, size: CGFloat = 17, inset: CGFloat = 16
     @Environment(\.isEnabled) private var on
     func makeBody(configuration c: Configuration) -> some View {
         c.label.font(.body(size, .heavy)).foregroundStyle(text).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, 16).frame(minHeight: 46).frame(maxWidth: wide ? .infinity : nil)
+            .padding(.horizontal, inset).frame(minHeight: 46).frame(maxWidth: wide ? .infinity : nil)
             .card(fill, drop: c.isPressed ? 0 : 3.5)
             .offset(y: c.isPressed ? 3 : 0)
             .opacity(on ? 1 : 0.45)

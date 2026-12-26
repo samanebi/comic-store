@@ -6,7 +6,9 @@ struct Uniforms {
     var view = V2.zero, cam = V2.zero
     var scale: Float = 4, radius: Float = 0.36, seam: Float = 0.10, time: Float = 0
     var sky = SIMD4<Float>(0.718, 0.788, 0.827, 1), outside = SIMD4<Float>(1, 1, 1, 1), inside = SIMD4<Float>(1, 1, 1, 1)
-    var place = SIMD4<Float>.zero, place2 = SIMD4<Float>.zero, glowA = SIMD4<Float>.zero, glowB = SIMD4<Float>.zero
+    var place = SIMD4<Float>.zero, place2 = SIMD4<Float>.zero
+    var glow = (SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero, SIMD4<Float>.zero)          // how strongly each tappable place lights up
+    mutating func light(_ v: [Float]) { withUnsafeMutableBytes(of: &glow) { q in let f = q.bindMemory(to: Float.self); for i in 0..<min(24, v.count) { f[i] = v[i] } } }
 }
 struct Instance { var rect: SIMD4<Float>, uv = SIMD4<Float>(0, 0, 1, 1), color = SIMD4<Float>(1, 1, 1, 1), extra = SIMD4<Float>.zero }
 
@@ -21,7 +23,7 @@ final class Renderer {
     private let figColor: [MTLTexture], figDepth: [MTLTexture], signTex: MTLTexture
     private var buffers: [MTLBuffer]
     private let cv = PixelCanvas(w: 100, h: 112, ax: 50, ay: 88)
-    private static let figW = 1000, figRows = 6
+    private static let figW = 1000, figRows = 8
     private var signs: [String: (SIMD4<Float>, V2)] = [:], signX = 0, signY = 0, signRow = 0
     private var data: [SIMD4<UInt16>] = []
 
@@ -64,7 +66,7 @@ final class Renderer {
         s.dirty = nil
         let x0 = max(0, q.x0), y0 = max(0, q.y0), x1 = min(s.W, q.x1), y1 = min(s.H, q.y1)
         guard x1 > x0, y1 > y0 else { return }
-        for y in y0..<y1 { for i in (y * s.W + x0)..<(y * s.W + x1) { data[i] = SIMD4(s.depth[i], s.glass[i], s.isFloor[i] ? 1 : 0, UInt16(s.glow[i])) } }
+        for y in y0..<y1 { for i in (y * s.W + x0)..<(y * s.W + x1) { data[i] = SIMD4(s.depth[i], s.glass[i], (s.isFloor[i] ? 1 : 0) | (s.indoors[i] ? 2 : 0), UInt16(s.glow[i])) } }
         let r = MTLRegionMake2D(x0, y0, x1 - x0, y1 - y0), o = y0 * s.W + x0
         s.color.withUnsafeBufferPointer { sceneColor.replace(region: r, mipmapLevel: 0, withBytes: $0.baseAddress! + o, bytesPerRow: s.W * 4) }
         data.withUnsafeBufferPointer { sceneData.replace(region: r, mipmapLevel: 0, withBytes: $0.baseAddress! + o, bytesPerRow: s.W * 8) }
@@ -90,7 +92,7 @@ final class Renderer {
         upload(w.scene)
         let sc = w.scene
         var u = u0
-        u.place = SIMD4(Float(sc.d.c0), Float(sc.d.r0), Float(sc.d.ox), Float(sc.d.oy)); u.place2.x = Float(sc.d.g)
+        u.place = SIMD4(Float(sc.d.c0), Float(sc.d.r0), Float(sc.d.ox), Float(sc.d.oy)); u.place2.x = Float(sc.d.g); u.place2.y = sc.layout.push; u.place2.w = sc.layout.pull
         var list: [Instance] = []
         list.reserveCapacity(300)
 
@@ -128,7 +130,7 @@ final class Renderer {
             figColor[turn].replace(region: reg, mipmapLevel: 0, withBytes: cv.color, bytesPerRow: 400)
             figDepth[turn].replace(region: reg, mipmapLevel: 0, withBytes: cv.depth, bytesPerRow: 200)
             let c = sc.col(i.p.x, i.p.y) - 50, r = sc.row(i.p.x, i.p.y, i.h) - 88
-            list.append(Instance(rect: SIMD4(c, r, 100, 112), uv: SIMD4(Float(x), Float(y), 100, 112), color: SIMD4(tint, 1, 1, fade), extra: SIMD4(sc.base(i.p.x, i.p.y) + i.h, 0, i.p.x, i.p.y)))
+            list.append(Instance(rect: SIMD4(c, r, 100, 112), uv: SIMD4(Float(x), Float(y), 100, 112), color: SIMD4(tint, sc.inside(i.p) ? 1 : 0, 1, fade), extra: SIMD4(sc.base(i.p.x, i.p.y) + i.h, 0, i.p.x, i.p.y)))
         }
 
         // the long arm: a folding lattice with a glove at the end
