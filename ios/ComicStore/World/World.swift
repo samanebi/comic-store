@@ -15,6 +15,7 @@ struct Decal: Identifiable { let id: Int; let kind: Int; let p: V2; var alpha: F
 /// Something lying around: a box, a comic on the counter, a bag.
 final class Thing {
     enum Kind: Equatable { case crate(Int), comic(UInt32), bag, robot(Int), figures(Int, Int), table(Int), figure(Int), covers([Int], Int), stacker(Int, Int), drone(Int), barista(Int), cat(Int), pile(Int), bucket, page, parcel }
+    var big = false                          // comics on the floor are drawn larger, or nobody would see them
     var off = false, tag = 0                  // broken robots hang their heads; the tag says which page of the story it is
     var kind: Kind, p: V2, z: Float, yaw: Float, fade: Float = 1, folding = false, spin: Float = 0
     init(_ k: Kind, _ p: V2, z: Float = 0, yaw: Float = 180) { (kind, self.p, self.z, self.yaw) = (k, p, z, yaw) }
@@ -35,9 +36,10 @@ final class Thing {
             for sd in [Float(1), -1] { b.box(V3(0, 12.4 * sd, 14.6), V3(7.8, 3.4, 0.35), rotX(-0.35 * sd), 0, flat: 0.1); b.box(V3(10.8 * sd, 0, 14.4), V3(3.0, 9.0, 0.35), rotY(0.4 * sd), 0) }
         case .comic(let c):
             extra = [Ramp.from(c)]
-            b.box(V3(0, 0, 0.5), V3(4.3, 3.0, 0.5), rotZ(0.3), 7)
+            let k: Float = big ? 1.7 : 1
+            b.box(V3(0, 0, 0.5), V3(4.3 * k, 3.0 * k, 0.5 * k), rotZ(0.3), 7)
             b.part = 2
-            b.box(V3(1.9, 0.6, 0.9), V3(1.1, 2.3, 0.3), rotZ(0.3), 6)
+            b.box(V3(1.9, 0.6, 0.9) * k, V3(1.1 * k, 2.3 * k, 0.3), rotZ(0.3), 6)
         case .bag:
             b.box(V3(0, 0, 5), V3(2.4, 4.2, 5), I, 2)
             b.part = 2

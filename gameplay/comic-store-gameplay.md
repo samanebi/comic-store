@@ -83,15 +83,34 @@ John has no skill points. He buys things, and you see each of them on him. The n
 
 **Tips.** Happy customers drop coins. Tap them, or let the magnet do it. Five happy customers in a row, and everybody leaves more.
 
-**Rush hour.** Once a day, from level 2, the store fills up for 24 seconds and tips count double.
+**Rush hour.** From level 2 the store fills up for a while and tips count double. The director starts it when John has it too easy, and ends it early when it gets too much. All rush hours of a day together last 48 seconds at most.
+
+## Small jobs
+
+Between checkout, questions and sweeping there is always something else to do. One tap, and John does it himself.
+
+| From level | Job | What John does | If nobody does it |
+|---|---|---|---|
+| 1 | **Put comics back.** Readers leave comics on the floor | Picks it up, carries it to the right shelf and puts it in | Everybody who leaves is a bit less happy |
+| 2 | **Find a comic.** Somebody cannot find one | Asks which one, looks through the shelf and brings it to them. They go straight to the checkout | They get angry |
+| 3 | **Check a return.** Somebody wants their money back | Takes a look, and you decide. Turn the comic over: front, inside, back | They get angry |
+
+**Is it as good as new?** About half of the returned comics have a bent corner, a coffee stain, a tear or a drawing. From level 6 there are price stickers, which are no damage, and from level 8 the damage can be small. The Spy specs name one side that is fine.
+
+| | Money back | No money back |
+|---|---|---|
+| **Good as new** | The comic goes back into stock, and some stay to buy another one | Very unhappy |
+| **Damaged** | The money is gone and the comic is worn | Most understand, some get angry |
+
+There are never many at the same time, and no new ones while John has too much to do. Later Nora puts comics back and Ines finds them. Returns always stay with John.
 
 ## The chapters
 
 | Levels | Chapter | New | New trouble | XP per level |
 |---|---|---|---|---|
-| **1–10** | Open for business | Checkout, sweeping, questions, bargain bin | You do everything alone, and school classes leave trash | 12 to 160 |
-| **11–20** | Hot in here | AC, reading corner, second shelf, hungry bin, first theme days | Summer heat, worn comics, a stray cat, a shelf that falls | 170 to 290 |
-| **21–30** | Help wanted | Heater, jukebox, first people to hire, comic con | Winter, rude customers, leaks, lost children | 300 to 390 |
+| **1–10** | Open for business | Checkout, sweeping, questions, bargain bin | You do everything alone, a small leak, a lost child, a stray cat, and school classes leave trash | 12 to 160 |
+| **11–20** | Hot in here | AC, reading corner, second shelf, hungry bin, first theme days | Summer heat, worn comics, a shelf that falls | 170 to 290 |
+| **21–30** | Help wanted | Heater, jukebox, first people to hire, comic con | Winter, rude customers, film makers | 300 to 390 |
 | **31–40** | Push the wall | Moving walls and furniture, action figures, the first two shelves in the middle, hero mirror, thermostat | Thieves, higher rent, narrow aisles | 396 to 450 |
 | **41–50** | Ask the expert | Coffee bar, old comics desk, **figure room**, street festival | The fuse box, spilled coffee, fake treasures | 456 to 510 |
 | **51–60** | Across the street | Second checkout, third middle shelf, famous artists | A big chain store opens opposite | 516 to 570 |
@@ -188,22 +207,44 @@ You can also stay cold and fight on prices. It works, but the festival will be s
 
 **Theme days** are your choice. Book one in the evening and the whole store changes for a day, with costumes and a longer line: Manga day (from level 12), heroes, horror, space, winter, retro, comic con (30) and the street festival (45). Nobody has to have one.
 
-**Surprises** come by themselves, one a day at first and never more than three. There are never two accidents on one day.
+**Surprises** come when the director thinks one fits: something nice when the mood is down, a small problem when everything is too easy, and nothing when John is busy. They begin at level 2, one a day at first and never more than three. If nothing happened by the early afternoon, something comes as soon as John has time. There are never two accidents on one day.
 
 | From level | What happens |
 |---|---|
+| 2 | A lost child looks for the parents |
+| 3 | A rich collector buys a lot, if the shelves are full |
+| 4 | A leak in the ceiling |
+| 6 | A stray cat. Keep it, and it lives in the store |
 | 8 | A school class comes in. Clean up after them in time and there is a reward |
-| 12 | A rich collector buys a lot, if the shelves are full |
-| 16 | A stray cat. Keep it, and it lives in the store |
-| 18 | A shelf falls over |
-| 24 | A leak in the ceiling |
-| 27 | A lost child looks for the parents |
-| 36 | Somebody films the store |
+| 14 | A shelf falls over |
+| 24 | Somebody films the store |
 | 41 | A blown fuse. The lights go out |
 | 43 | Somebody sells a treasure from the attic, or a fake |
 | 55 | A famous artist, and everybody wants an autograph |
 | 61 | A secret critic |
 | 77 | Is that a costume? |
+
+## The director
+
+Two directors make every game a little different. Both use a small Google model that runs on the phone, without internet. The goal: never bored, never overwhelmed, always a small challenge, and something to look forward to.
+
+**During the day, every five seconds.** It reads what John did (with the time and the place), who came in and what they are like, how everybody feels, and income and XP, in total and per minute. Then it decides:
+
+- how many customers come next, and what kind
+- whether something nice, a problem or nothing happens
+- what every customer does next: buy, leave, get angry or ask a question
+- which small job comes next: a comic on the floor, somebody who looks for one, a return, or none
+- when the rush hour starts and ends
+
+**What gets too little attention comes next.** The game counts three things all day, and the director reads them in words:
+
+- **Places John forgets.** After 45 seconds without him, the next comic on the floor, trash, puddle, returned comic or searched comic is there.
+- **What John does least.** Of the small jobs, that one goes first.
+- **What customers do least.** Asking, sitting down, the figures, the mirror, coffee or the games: the next customers do that more often, and people who like it come in. Getting angry or leaving doesn't count. Nobody does that only because it is rare.
+
+**In the evening, once.** It reads the last two weeks and picks four things John could use. The shop shows only those. One of them can be paid tonight, if the money is enough for anything, and what John is saving for stays until he has it.
+
+The game keeps every decision fair. Over a day about 0.7 to 1.4 times the normal number of people come. Nobody gets angry without a reason, and nobody walks out after a perfect answer. The first lesson has no director. Without the model, the game uses its old random rules and the full shop.
 
 ## Seasons
 

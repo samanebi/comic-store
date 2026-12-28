@@ -20,6 +20,7 @@ extension Game {
         guard let i = world.decals.firstIndex(where: { $0.id == id }) else { return }
         let q = world.decals[i].p
         world.decals.remove(at: i); jobs.removeAll { $0 == .sweep(id) }
+        if p === john { today.dirt += 1 }
         world.spark(V3(q.x, q.y, 4), 6, [0xffffff, 0xffe07a], up: 40, out: 14, size: 1.3)
         guard p === john else { return }
         progress(.sweep)
@@ -161,6 +162,7 @@ extension Game {
     }
     /// Which corner somebody passes on their way through the store.
     func attraction(for c: Customer) -> Layout.Piece? {
+        if let p = leastDoing?.piece, Bool.random() { return p }          // what customers do least
         let r = Float.random(in: 0..<1)
         var at: Float = 0
         for (p, odds) in [(Layout.Piece.mirror, 0.10), (.coffee, 0.16 + 0.05 * Float(stars(.coffee))), (.arcade, c.sort == .student || c.sort == .skater ? 0.30 : 0.10), (.glass, c.sort == .collector ? 0.42 : 0.05)] as [(Layout.Piece, Float)] {
@@ -179,6 +181,7 @@ extension Game {
         for g in Gadget.allCases where s.broken.contains(g.rawValue) && !claimed(.repair(g)) { if let r = bots[g] { t.append(Tip(icon: .wrench, p: V3(r.body.p.x, r.body.p.y, 34), alert: true)) } }
         for q in trouble where !claimed(.fix(q.id)) { t.append(Tip(icon: q.kind == .leak ? .drop : q.kind == .fuse ? .plug : .wrench, p: V3(q.p.x, q.kind == .fuse ? 2 : q.p.y, q.kind == .fuse ? 78 : q.kind == .leak ? 14 : 30), alert: true)) }
         for x in world.things { if case .page = x.kind, !claimed(.page(x.tag)) { t.append(Tip(icon: .page, p: V3(x.p.x, x.p.y, 22))) } }
+        for x in strays where !claimed(.tidy(x.id)) { t.append(Tip(icon: .lying, p: V3(x.thing.p.x, x.thing.p.y, 8))) }
         guard phase == .open else { return t }
         func tip(_ p: Layout.Piece, _ i: Icon, alert: Bool = false) { if fronts[p] != nil, !claimed(.use(p)) { t.append(Tip(icon: i, p: world.scene.tip(Spot(p)!), alert: alert)) } }
         if owns(.can), s.can >= canRoom { tip(.can, .trash) }
@@ -211,6 +214,7 @@ extension Game {
         for q in trouble { look(V3(q.p.x, q.kind == .fuse ? 2 : q.p.y, q.kind == .fuse ? 20 : 0), q.kind == .pile ? 26 : 18, q.kind == .fuse ? 90 : 46, .fix(q.id)) }
         for k in world.people { if let k = k as? Pupil, k.lost, !k.found { look(V3(k.pos.x, k.pos.y, 0), 17, 70, .comfort(k.id)) } }
         for x in world.things { if case .page = x.kind { look(V3(x.p.x, x.p.y, 0), 15, 40, .page(x.tag)) } }
+        for x in strays { look(V3(x.thing.p.x, x.thing.p.y, 0), 14, 34, .tidy(x.id)) }
         if best == nil, let k = kitty { look(V3(k.body.p.x, k.body.p.y, 0), 13, 20, .pet) }
         return best?.1
     }

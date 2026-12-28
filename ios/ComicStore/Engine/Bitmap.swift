@@ -2,7 +2,7 @@ import Foundation
 
 enum Icon: String, CaseIterable {
     case wrench, plug, drop, star, cup, cry, page, song, parcel, coin, camera, paw, trash, spark
-    case needBox, full, ok, none, no, buy, angry, comic, ask, happy, soso, dirt, cold, hot, love, rude, sorry, sleep, box, eyes, figure, jam, hush
+    case needBox, full, ok, none, no, buy, angry, comic, search, lying, giveBack, ask, happy, soso, dirt, cold, hot, love, rude, sorry, sleep, box, eyes, figure, jam, hush
     var rows: [String] {
         switch self {
         case .wrench: [".ss...ss.", ".ss...ss.", ".sssssss.", "...sss...", "...sss...", "...sss...", "....s...."]
@@ -27,6 +27,9 @@ enum Icon: String, CaseIterable {
         case .ask: ["...uuu...", "..uu.uu..", ".....uu..", "....uu...", "....u....", ".........", "....u...."]
         case .no: [".rr...rr.", "..rr.rr..", "...rrr...", "...rrr...", "..rr.rr..", ".rr...rr.", "........."]
         case .buy: ["..yyyyy..", ".yywwwyy.", ".ywyyyyy.", ".yywwyyy.", ".yyyywyy.", ".ywwwyyy.", "..yyyyy.."]
+        case .search: ["..kkk....", ".kccck...", ".kcwck...", ".kccck...", "..kkkk...", ".....kkk.", "......kk."]
+        case .lying: [".........", ".rrr.rrr.", "rwwwrwwwr", "rwkwrwkwr", "rwwwrwwwr", "rrrrrrrrr", "........."]
+        case .giveBack: ["..g......", ".gggggg..", "..g....g.", ".......g.", ".rrrrr.g.", ".rwkwrgg.", ".rrrrr..."]
         case .angry: [".r.....r.", "..r...r..", ".........", "..r...r..", ".........", "...rrr...", "..r...r.."]
         case .comic: [".kkkkkkk.", ".kyyyyyk.", ".kuuuuuk.", ".kuwwuuk.", ".kuwwwuk.", ".kuuuuuk.", ".kkkkkkk."]
         case .happy: [".........", "..k...k..", "..k...k..", ".........", ".k.....k.", "..kkkkk..", "........."]

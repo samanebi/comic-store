@@ -37,7 +37,7 @@ extension Game {
         if phase == .title { s = file.flatMap { try? Data(contentsOf: $0) }.flatMap { try? JSONDecoder().decode(Save.self, from: $0) } ?? Save() }
         keepOwnGame()
         if phase != .title { s.shelves = world.scene.comics }
-        s.testing = true; s.lesson = .done; s.level = level; s.xp = 0; s.day = day; s.news = ""; s.dirt = []
+        s.testing = true; s.lesson = .done; s.level = level; s.xp = 0; s.day = day; s.news = ""; s.dirt = []; s.picks = []
         (s.seasonIndex, s.seasonDay) = Self.season(level: level, day: day)
         if shopping != .keep {
             for f in Feature.allCases where f.level <= level { s.stars[f.rawValue] = shopping == .best ? f.most : max(1, stars(f)) }
@@ -102,6 +102,15 @@ extension Game {
         keepOwnGame(); happen(x)
     }
     func breakNow(_ g: Gadget) { guard has(g) > 0, unlock() else { return show("Open the store first.") }; keepOwnGame(); goCrazy(g) }
+    func choreNow(_ c: Chore) {
+        guard unlock() else { return show("Open the store first.") }
+        keepOwnGame()
+        switch c {
+        case .lying: leaveLying(openKinds.randomElement()!, near: world.scene.open(near: V2(.random(in: 90...210), .random(in: 60...200))))
+        case .find: arrive(alone: true).lookFor = true
+        case .back: begin(.back)
+        }
+    }
     func pageNow() { keepOwnGame(); dropPage() }
     /// Today becomes this theme day, or a normal one again.
     func dress(_ x: Style?) { keepOwnGame(); s.show = x == .home ? nil : x?.rawValue; furnish(); if x != nil, x != .home { confetti(V2(130, 120)); world.sound(.cheer) } }
@@ -117,7 +126,7 @@ extension Game {
         }
         return phase == .open
     }
-    func rushNow() { if unlock() { keepOwnGame(); clock = max(clock, Plan.dayLength(s.day) * 0.52); rushed = false } }
+    func rushNow() { if unlock() { keepOwnGame(); clock = max(clock, Plan.dayLength(s.day) * 0.52); startRush() } }
     func eveningNow() {
         guard phase == .morning || phase == .open || phase == .closing else { return }
         keepOwnGame(); sheet = nil

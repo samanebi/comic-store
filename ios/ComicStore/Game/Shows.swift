@@ -21,7 +21,7 @@ extension Style {
 
 /// A small goal for the day. Reaching it is nice, missing it costs nothing.
 struct Aim: Codable, Equatable {
-    enum What: String, Codable, CaseIterable { case sell, happy, row, sweep, answer, tips, figures }
+    enum What: String, Codable, CaseIterable { case sell, happy, row, sweep, answer, tips, figures, tidy, find, check }
     var what: What, need: Int, have = 0, prize: Int, big = false
     var done: Bool { have >= need }
     var text: String {
@@ -33,6 +33,9 @@ struct Aim: Codable, Equatable {
         case .answer: need == 1 ? "One perfect answer" : "\(need) perfect answers"
         case .tips: "Collect $\(need) in tips"
         case .figures: "Sell \(need) figures"
+        case .tidy: "Put \(need) comics back"
+        case .find: need == 1 ? "Find a comic for somebody" : "Find \(need) comics for people"
+        case .check: "Judge a returned comic right"
         }
     }
 }
@@ -83,6 +86,10 @@ extension Game {
         for p in team.values { p.unload?(); p.unload = nil; p.job = nil; p.script.clear(); p.set(.idle); p.fig.held = .none; p.stand = .idle; p.bar = -1; let q = post(p.who); p.pos = V2(q.x, q.y); p.turn(q.z) }
         if let x = showToday { for k in x.offer?.kinds ?? [] where openKinds.contains(k) { s.hype[k.rawValue] = max(1.6, s.hype[k.rawValue]) } }
         if owns(.parcels) { s.parcels = min(3, s.parcels + 1); furnish() }
+        today = DayLog(day: s.day, level: level); pulse = [(0, 0, 0)]; lostLately = 0; lostBefore = 0; lostNow = 0; lastSecond = 0; directorSays = ""
+        lastReturn = -20
+        habits = Habits()
+        director.begin(day: s.day, surprises: Brain.shared.ready ? surprisesToday : 0)          // otherwise the old plan is in charge of them today
         planDay(); newAim(); layPage()
     }
     func dayEnds() {
@@ -91,6 +98,7 @@ extension Game {
         clearTrouble(); plans = []; mess = 0; onStage = 0
         if let a = s.aim { if !a.done { s.aims = 0 }; s.aim = nil }
         if tokens > 0 { s.cash += tokens; report.sales += tokens; tokens = 0 }
+        weigh(); closeDiary()
         if let x = showToday {
             s.shows += 1; s.nextShow = s.day + 4; s.show = nil
             if !s.looks.contains(x.rawValue) { s.looks.append(x.rawValue); show("The \(x.name) decoration is yours now. Look at Events.") }
@@ -113,6 +121,9 @@ extension Game {
         var pool: [Aim.What] = [.sell, .happy, .row, .answer, .tips]
         if !here(.gus), has(.robot) < 2 { pool.append(.sweep) }
         if owns(.figures) { pool.append(.figures) }
+        if !here(.nora) { pool.append(.tidy) }
+        if !here(.ines) { pool.append(.find) }
+        pool.append(.check)
         let w = pool.randomElement()!, prize = 10 + level * 3
         let need: Int
         switch w {
@@ -123,6 +134,9 @@ extension Game {
         case .answer: need = 1 + min(2, level / 15)
         case .tips: need = max(10, Int(guests * 0.75) * coinValue / 5 * 5)
         case .figures: need = 2
+        case .tidy: need = 3 + min(3, level / 10)
+        case .find: need = level < 12 ? 1 : 2
+        case .check: need = 1
         }
         s.aim = Aim(what: w, need: need, prize: prize)
     }

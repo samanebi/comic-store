@@ -40,6 +40,7 @@ struct RootView: View {
         switch game.sheet {
         case .question(let q)?: QuestionCard(game: game, q: q).transition(.move(edge: .bottom).combined(with: .opacity))
         case .rude(let id)?: RudeCard(game: game, id: id).transition(.move(edge: .bottom).combined(with: .opacity))
+        case .check(let r)?: ReturnCard(game: game, r: r).transition(.move(edge: .bottom).combined(with: .opacity))
         case .watch(let id)?: WatchCard(game: game, id: id).transition(.move(edge: .bottom).combined(with: .opacity))
         case .chapter(let n)?: Dim { ChapterCard(game: game, n: n) }.transition(.opacity)
         case .shop?: Dim { ShopCard(game: game) }.transition(.opacity)
@@ -131,7 +132,7 @@ struct HUD: View {
                 .buttonStyle(.plain).transition(.opacity).accessibilityHint("Sends John there")
             }
             if game.s.lesson < .level, game.sheet == nil { Button("Skip the lesson") { game.skipLesson() }.font(.body(14)).foregroundStyle(Paint.navy).padding(.horizontal, 12).padding(.vertical, 5).background(Paint.paper.opacity(0.7), in: RoundedRectangle(cornerRadius: 7)).frame(minHeight: 44).contentShape(Rectangle()).buttonStyle(.plain) }
-            switch game.sheet { case .question?, .rude?, .watch?, .card?: EmptyView(); default: bottom }
+            switch game.sheet { case .question?, .rude?, .watch?, .check?, .card?: EmptyView(); default: bottom }
         }
         .padding(.horizontal, 14).padding(.top, 6).padding(.bottom, 8)
         .animation(.spring(duration: 0.3), value: game.hint)

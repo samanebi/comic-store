@@ -23,7 +23,7 @@ extension Game {
     func canHire(_ w: Staff) -> Bool { !hired(w) && level >= w.level && s.cash - orderCost >= w.fee && !(w == .theo && !owns(.till2)) }
     func hire(_ w: Staff) {
         guard canHire(w) else { return haptic(false) }
-        s.cash -= w.fee; s.team[w.rawValue] = 0
+        s.cash -= w.fee; s.team[w.rawValue] = 0; note(bought: "\(w.name) the \(w.job.lowercased())"); s.picks.removeAll { $0 == Offer.staff(w).key }
         muster(); haptic(false); world.sound(.cheer)
         if let p = team[w] { p.play(.wave); world.ring(p.pos, 40, V3(1, 0.93, 0.6)); world.spark(V3(p.pos.x + 6, p.pos.y + 6, 40), 34, [0xffd84a, 0xffffff, 0x7ff0e4, 0xcf3f33], up: 80, out: 44, size: 2) }
         save()
@@ -121,6 +121,7 @@ extension Game {
             if w.who == .bruno, let c = people().first(where: { $0.guilty && !$0.done && $0.id % 7 != 0 && !claimed(.confront($0.id)) && $0.pos.x < 250 }) { return .confront(c.id) }
         }
         if w.who == .ines || all, let c = people().first(where: { $0.asking != nil && !$0.attended && $0.role == .guest && world.time - $0.asking! > 2.5 && !claimed(.answer($0.id)) }) { return .answer(c.id) }
+        if w.who == .ines || all, let c = people().first(where: { $0.searching && !$0.attended && world.time - $0.needed! > 4 && !claimed(.find($0.id)) }) { return .find(c.id) }
         if w.who == .pip || all {
             if phase == .open, owns(.parcels), s.parcels > 0, !claimed(.use(.parcels)), trouble.isEmpty { return .use(.parcels) }          // the office is theirs
             if let q = trouble.first(where: { !claimed(.fix($0.id)) }) { return .fix(q.id) }
@@ -131,6 +132,7 @@ extension Game {
             if owns(.can), s.can >= canRoom, !claimed(.use(.can)) { return .use(.can) }
         }
         if w.who == .nora || all {
+            if let x = strays.first(where: { !claimed(.tidy($0.id)) }) { return .tidy(x.id) }
             if let b = openBays.filter({ !working($0) && comicsAt($0).count < 11 && s.inventory[Kind.at(bay: $0).rawValue] > 0 && !claimed(.shelf($0)) }).min(by: { comicsAt($0).count < comicsAt($1).count }) { return .shelf(b) }
             if owns(.island), s.island.count < islandRoom - 6, openKinds.contains(where: { s.inventory[$0.rawValue] > 3 }), !claimed(.island) { return .island }
             if owns(.figures), s.shown < figureRoom - 2, s.figures > 0, !claimed(.figures) { return .figures }
@@ -146,6 +148,8 @@ extension Game {
         case .answer(let i): advise(w, i)
         case .confront(let i): calm(w, i)
         case .shelf(let b): restock(w, b)
+        case .tidy(let i): tidy(i, by: w)
+        case .find(let i): find(i, by: w)
         case .island, .figures: restock(w, j)
         default: w.job = nil
         }

@@ -4,7 +4,9 @@ import simd
 /// What makes a day different from the one before.
 enum Special: String, CaseIterable {
     case school, rich, cat, shelf, leak, lost, film, fuse, seller, star, critic, alien
-    var level: Int { switch self { case .school: 8; case .rich: 12; case .cat: 16; case .shelf: 18; case .leak: 24; case .lost: 27; case .film: 36; case .fuse: 41; case .seller: 43; case .star: 55; case .critic: 61; case .alien: 77 } }
+    var level: Int { switch self { case .lost: 2; case .rich: 3; case .leak: 4; case .cat: 6; case .school: 8; case .shelf: 14; case .film: 24; case .fuse: 41; case .seller: 43; case .star: 55; case .critic: 61; case .alien: 77 } }
+    /// Something to enjoy. The others are work.
+    var nice: Bool { [.rich, .cat, .film, .star, .alien, .seller, .critic].contains(self) }
     var accident: Bool { [.shelf, .leak, .fuse].contains(self) }
     var name: String { switch self { case .school: "School class"; case .rich: "Rich customer"; case .cat: "Stray cat"; case .shelf: "Shelf falls"; case .leak: "Leak"; case .lost: "Lost child"; case .film: "Film maker"; case .fuse: "Blown fuse"; case .seller: "Attic seller"; case .star: "Famous artist"; case .critic: "Secret critic"; case .alien: "Alien" } }
 }
@@ -59,9 +61,9 @@ extension Game {
     // ------------------------------------------------------------------ the plan of the day
     func planDay() {
         plans = []; lastPlan = -99; mess = 0; crowded = 0
-        guard level >= 8, s.day > 1, s.lesson == .done else { return }
-        let most = level < 16 ? 1 : level < 36 ? Int.random(in: 1...2) : Int.random(in: 2...3)
-        var pool = Special.allCases.filter { $0.level <= level && !s.events.contains($0.rawValue) && possible($0) }
+        guard level >= 2, s.day > 1, s.lesson == .done, !Brain.shared.ready else { return }          // the director decides during the day
+        let most = level < 4 ? 1 : level < 30 ? Int.random(in: 1...2) : Int.random(in: 2...3)
+        var pool = Special.allCases.filter { fresh($0) }
         var picked: [Special] = []
         if let new = pool.filter({ !s.told.contains("new-\($0.rawValue)") }).min(by: { $0.level < $1.level }) { picked.append(new); pool.removeAll { $0 == new } }          // what has never happened comes first
         while picked.count < most, let x = pool.randomElement() {
@@ -71,7 +73,12 @@ extension Game {
         }
         let slots = [Float.random(in: 0.14...0.24), .random(in: 0.64...0.72), .random(in: 0.36...0.42)]
         plans = zip(picked.shuffled(), slots).map { Happening(at: $1, what: $0) }.sorted { $0.at < $1.at }
-        s.events = Array((s.events + picked.map(\.rawValue)).suffix(level < 24 ? 2 : 4))
+        s.events = Array((s.events + picked.map(\.rawValue)).suffix(4))
+    }
+    /// Possible at this level, and not one of the last things that happened. With few to choose from, only the very last one waits.
+    func fresh(_ x: Special) -> Bool {
+        let n = Special.allCases.filter { $0.level <= level && possible($0) }.count
+        return x.level <= level && possible(x) && !s.events.suffix(max(0, min(4, n - 2))).contains(x.rawValue)
     }
     func possible(_ x: Special) -> Bool {
         switch x {
@@ -127,7 +134,7 @@ extension Game {
     @discardableResult func guest(_ r: Customer.Role, _ look: Look, _ sort: Customer.Sort) -> Customer {
         let c = Customer(self, sort, at: exits.randomElement()!)
         c.fig.look = look; c.role = r; c.fade = 0; c.thief = false
-        world.people.append(c); report.visitors += 1
+        world.people.append(c); report.visitors += 1; note(visit: c)
         c.visit()
         return c
     }
@@ -182,7 +189,8 @@ extension Game {
     }
     // ------------------------------------------------------------------ accidents
     private func collapse() {
-        guard let b = openBays.filter({ !working($0) && comicsAt($0).count > 5 }).randomElement() else { return }
+        let ready = openBays.filter { !working($0) && comicsAt($0).count > 5 }
+        guard let b = call({ $0.kind.map { ready.contains($0.bay) } ?? false })?.kind?.bay ?? ready.randomElement() else { return }
         let have = comicsAt(b), c = world.scene.bay(b), p = V2(c.x + 32, c.y)
         for k in have { world.scene.setComic(b, k, false); s.shelves[b][k] = false }
         let t = Thing(.pile(have.count + 4), p, yaw: 180); world.things.append(t)
@@ -197,7 +205,8 @@ extension Game {
     private func leak() {
         let e = world.scene.layout.edge
         var q = V2(120, 150)
-        for _ in 0..<30 { let a = V2(.random(in: 70...e - 24), .random(in: 60...196)); if world.scene.isFree(at: a), world.scene.isFree(at: a + V2(-14, 0)), !(queueSpots + readSpots.map { V2($0.x, $0.y) }).contains(where: { simd_distance($0, a) < 20 }) { q = a; break } }
+        let far = call { $0 != .door }.flatMap(room(at:))
+        for i in 0..<30 { let a = i < 12 && far != nil ? far! + V2(.random(in: -18...18), .random(in: -18...18)) : V2(.random(in: 70...e - 24), .random(in: 60...196)); if world.scene.isFree(at: a), world.scene.isFree(at: a + V2(-14, 0)), !(queueSpots + readSpots.map { V2($0.x, $0.y) }).contains(where: { simd_distance($0, a) < 20 }) { q = a; break } }
         trouble.append(Trouble(id: world.nextID(), kind: .leak, p: q))
         world.addDirt(at: q, 6); world.sound(.pop)
         show("It drips from the ceiling. Tap the puddle.")

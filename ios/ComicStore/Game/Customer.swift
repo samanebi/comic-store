@@ -25,8 +25,13 @@ final class Customer: Person {
     var served = 0, ready = false, since: Float?
     var asking: Float?, question: Question?, attended = false
     var rude: Float?, confronted = false
+    /// They want John to find a comic, or bring one back.
+    var need: Need?, needed: Float?, lookFor = false, careless = false, brought = false
     var score: Float = 5, done = false, bought = false
     var kid: Person?
+    // what the director knows about them, and what it wants them to do next
+    var fate: Director.Fate?, helped: Int?, missed = false
+    let cameIn: Float
     /// An action figure they want to buy.
     var toy: Int?
     // chapter 4: some want to leave without paying, others only look as if. John has to watch what they do.
@@ -39,10 +44,10 @@ final class Customer: Person {
     private(set) var signs: [Sign] = [], heard = 0, loot = 0, lootWorth = 0
     private var lootKind = Kind.hero, lootToy = false, lastEyes: Float = -9, jams = 0, squeezes = 0
     /// Something new to see that John has not asked about yet.
-    var suspicious: Bool { signs.count > heard && !settled && !done && !halted && rude == nil && asking == nil }
+    var suspicious: Bool { signs.count > heard && !settled && !done && !halted && rude == nil && asking == nil && need == nil }
     var guilty: Bool { loot > 0 }
     /// Some come for a special reason.
-    enum Role { case guest, rich, teacher, critic, alien, film, star, seller, family }
+    enum Role { case guest, rich, teacher, critic, alien, film, star, seller, family, returner }
     var role = Role.guest, desk = 0, tea = false, feels: Icon?, appetite = 6, toured = false
     var pupils: [Pupil] = [], busyWithClass = false, gathered = false          // the school class
     var offers = false, fake = false, asks = 0                                 // an old comic from the attic
@@ -51,15 +56,15 @@ final class Customer: Person {
     /// The first two customers show how the store works: they know what they want and have all the time in the world.
     var part = 0
     private var tries = 0, seat = -1
-    var maxWait: Float { sort.patience * game.patienceFactor * (role == .guest ? 1 : 1.7) * (part == 0 ? 1 : game.s.lesson < .shop ? 50 : 3) }
+    var maxWait: Float { sort.patience * game.patienceFactor * (role == .guest ? 1 : 1.7) * (part == 0 ? 1 : game.s.lesson < .shop ? 50 : 3) * (fate == .buy ? 1.15 : fate == .leave || fate == .angry ? 0.9 : 1) }
 
     init(_ g: Game, _ s: Sort, at p: V2) {
-        game = g; sort = s
+        game = g; sort = s; cameIn = g.world.time
         let twin = g.world.people.contains { ($0 as? Customer)?.sort == s }
         super.init(g.world, look: Cast.random(s.look, wild: twin || s == .parent || Float.random(in: 0..<1) < 0.55), at: p, yaw: 180, speed: Float.random(in: 45...52) * g.tempo)
     }
     override var patience: Float? {
-        if let a = asking, !attended { let v = 1 - (world.time - a) / (maxWait * 0.8); return v < 0.6 ? v : nil }
+        if let a = asking ?? needed, !attended { let v = 1 - (world.time - a) / (maxWait * 0.8); return v < 0.6 ? v : nil }
         guard let w = since, served == 0 else { return nil }
         let v = 1 - (world.time - w) / maxWait
         return v < 0.55 ? v : nil
@@ -74,6 +79,7 @@ final class Customer: Person {
         case .film: return film()
         case .star: return sign()
         case .seller: return sell()
+        case .returner: return bringBack()
         default: if regrets { apologize() } else { browse() }
         }
     }
@@ -111,9 +117,18 @@ final class Customer: Person {
                 script.add { dt in t -= dt; return t <= 0 || away() }
                 script.call { [unowned self] in
                     set(.idle)
-                    if away() { step(aside: mine) } else if let w = wish { wish = nil; w == .shout ? beRude() : game.owns(.figures) ? admire() : grab() } else if regrets { grab() } else if thief || nervous, signs.isEmpty { sneak() } else if role != .guest { tries == 0 && role != .critic ? ask() : grab() } else if part > 0 { part == 2 && tries == 0 ? ask() : grab() } else if game.level >= 21, rude == nil, !confronted, Float.random(in: 0..<1) < 0.09 { beRude() } else if tries == 0, Float.random(in: 0..<1) < sort.asks { ask() } else if tries == 0, game.owns(.figures), Float.random(in: 0..<1) < sort.collects * (0.8 + 0.2 * Float(game.stars(.figures)) + 0.12 * Float(game.stars(.figureRoom))) { admire() } else { grab() }
+                    if away() { step(aside: mine) } else if let w = wish { wish = nil; w == .shout ? beRude() : game.owns(.figures) ? admire() : grab() } else if regrets { grab() } else if thief || nervous, signs.isEmpty { sneak() } else if role != .guest { tries == 0 && role != .critic ? ask() : grab() } else if part > 0 { part == 2 && tries == 0 ? ask() : grab() } else if tries == 0, count == 0, helped == nil, lookFor || game.chance(.find) { seek() } else if game.directed, let fate { follow(fate) } else if game.level >= 21, rude == nil, !confronted, Float.random(in: 0..<1) < 0.09 { beRude() } else if tries == 0, Float.random(in: 0..<1) < sort.asks { ask() } else if tries == 0, game.owns(.figures), Float.random(in: 0..<1) < (game.leastDoing == .figures ? 0.4 : 0) + sort.collects * (0.8 + 0.2 * Float(game.stars(.figures)) + 0.12 * Float(game.stars(.figureRoom))) { admire() } else { grab() }
                 }
             }
+        }
+    }
+    /// In front of the shelf, the director says what happens.
+    private func follow(_ f: Director.Fate) {
+        switch f {
+        case .ask where tries == 0: ask()
+        case .angry where game.level >= 21 && !confronted: beRude()
+        case .angry, .leave: say(f == .angry ? .angry : .soso, 1.6); if f == .angry { score -= 1 }; play(.shrug); script.call { [unowned self] in bay = -1; leave() }
+        default: if tries == 0, game.owns(.figures), Float.random(in: 0..<1) < (game.leastDoing == .figures ? 0.4 : 0) + sort.collects * (0.8 + 0.2 * Float(game.stars(.figures)) + 0.12 * Float(game.stars(.figureRoom))) { admire() } else { grab() }
         }
     }
     /// John needs this part of the shelf: make room, then try again.
@@ -146,13 +161,13 @@ final class Customer: Person {
     private func read() {
         let from = bay
         if part > 0 { script.call { [unowned self] in bay = -1; queue() }; return }          // no time to read
-        if let c = game.freeChair(), sort != .office, Float.random(in: 0..<1) < 0.8 {
+        if let c = game.freeChair(), game.leastDoing == .sit || (sort != .office && Float.random(in: 0..<1) < 0.8) {
             seat = c; game.chairs[c] = id
             let p = game.chairAt(c)
             go(p.x, p.y + 19, 90)
             script.call { [unowned self] in bay = -1 }
             face(90)
-            script.call { [unowned self] in seated = true; fig.held = .book; set(.sitRead) }
+            script.call { [unowned self] in seated = true; fig.held = .book; set(.sitRead); game.does(.sit) }
             slide(to: p, 0.5)
             script.wait(Float.random(in: sort.readTime) * 1.3)
             script.call { [unowned self] in score += 1.6; fig.held = .comic; set(.comicIdle) }
@@ -170,8 +185,14 @@ final class Customer: Person {
         script.call { [unowned self] in
             game.wear(kind)
             let p = role != .guest ? 2 : sort.buys * min(1.15, 0.6 + 0.4 * game.s.hype[kind.rawValue])
-            if Float.random(in: 0..<1) < p { oneMore() } else { putBack(from) }
+            let buys = game.directed && fate != nil ? fate == .buy || fate == .ask : Float.random(in: 0..<1) < p
+            let drops = role == .guest && part == 0 && (careless || game.chance(.lying)); careless = false
+            if drops, let q = game.call().flatMap(game.room(at:)) { go(q.x, q.y) }          // they walk around with it, to where John has not been
+            script.call { [unowned self] in decided(buys, drops, from) }
         }
+    }
+    private func decided(_ buys: Bool, _ drops: Bool, _ from: Int) {
+        if buys { if drops, let k = game.takeAny(kind), !game.leaveLying(k, near: pos) { game.returnToStock(k, 1) }; oneMore() } else if drops { layDown(from) } else { putBack(from) }          // they read two and buy one
     }
     /// On the way to the checkout they pass the middle shelf.
     private func oneMore() { detour(buyer: true) { [unowned self] in island() } }
@@ -181,6 +202,7 @@ final class Customer: Person {
               !world.people.contains(where: { $0 !== self && simd_distance($0.pos, V2(f.x, f.y)) < 13 }) else { return then() }
         toured = true
         go(f.x, f.y, f.z); face(f.z)
+        if let d = Doing.allCases.first(where: { $0.piece == p }) { script.call { [unowned self] in game.does(d) } }
         switch p {
         case .mirror: play(.cheer); script.call { [unowned self] in score += 0.8; say(.happy, 1.4) }
         case .coffee:
@@ -217,6 +239,15 @@ final class Customer: Person {
         script.call { [unowned self] in stand = .idle }
         play(.take, on: [(0.44, { [unowned self] in fig.held = .none; count = 0; game.returnComic(b, slot) })], backwards: true)
         script.call { [unowned self] in bay = -1; detour(buyer: false) { [unowned self] in bargain() } }
+    }
+    /// Too lazy for the way back to the shelf.
+    private func layDown(_ b: Int) {
+        say(.no, 1.5)
+        play(.stockLow, on: [(0.5, { [unowned self] in
+            fig.held = .none; count = 0
+            if !game.leaveLying(kind, near: pos, cover: fig.look.cover) { game.returnToStock(kind, 1) }
+        })], rate: 1.2)
+        script.call { [unowned self] in stand = .idle; set(.idle); bargain() }
     }
     /// Maybe something cheap from the bin on the way out.
     private func bargain() {
@@ -294,7 +325,7 @@ final class Customer: Person {
     func leave() {
         if role == .teacher, !pupils.isEmpty, !gathered { gathered = true; return callClass() }
         script.call { [unowned self] in
-            asking = nil; bay = -1; game.leaveSpot(self)
+            asking = nil; need = nil; needed = nil; bay = -1; game.leaveSpot(self)
             if seat >= 0 { game.chairs[seat] = nil; seat = -1 }
             stand = .idle
             if thief, loot > 0, !signs.contains(.door) { signs.append(.door) }
@@ -308,7 +339,7 @@ final class Customer: Person {
     private var leaving = false
     override func update(_ dt: Float) {
         super.update(dt)
-        if rate < 1, rate > 0 { let lost = dt / rate - dt; since = since.map { $0 + lost }; asking = asking.map { $0 + lost } }          // nobody loses patience while time is slow
+        if rate < 1, rate > 0 { let lost = dt / rate - dt; since = since.map { $0 + lost }; asking = asking.map { $0 + lost }; needed = needed.map { $0 + lost } }          // nobody loses patience while time is slow
         if leaving, pos.x > 262 { finish() }          // the judgement falls at the door
         if halted, game.current != .confront(id) { if case .watch(let i)? = game.sheet, i == id {} else { halted = false } }          // John had something else to do
         if suspicious, bubble == nil, world.time - lastEyes > 3.2 { lastEyes = world.time; say(.eyes, 1.3) }
@@ -334,7 +365,7 @@ final class Customer: Person {
         let f = game.bayFront(bay)
         go(f.x + 42, f.y + 5, 45)
         script.call { [unowned self] in
-            bay = -1; asking = world.time; attended = false
+            bay = -1; asking = world.time; attended = false; game.does(.ask)
             question = part == 2 ? Question.first(for: id) : Question.make(for: id, kinds: game.openKinds, specs: game.has(.specs) > 0)
             if role == .alien, let q = question { question = Question(who: id, answer: q.answer, options: q.options, text: "Bzzt. \(q.answer.theme.rawValue.uppercased()). \(q.answer.mood.rawValue.uppercased()). For my planet. Zzt.", hidden: q.hidden) }
             world.sound(.pop)
@@ -348,6 +379,7 @@ final class Customer: Person {
             }
             script.call { [unowned self] in
                 if question != nil {                                   // nobody came
+                    game.today.ignored += 1
                     question = nil; asking = nil; score -= 2
                     say(.angry, 2, alert: true); world.sound(.bad)
                     game.jobs.removeAll { $0 == .answer(id) }
@@ -373,6 +405,76 @@ final class Customer: Person {
                 go(f.x, f.y, 180, drop: { [unowned self] in game.working(b) })
                 script.call { [unowned self] in if game.working(b) { step(aside: b) } else { face(180); script.call { [unowned self] in grab() } } }
             }
+        }
+    }
+
+    // ------------------------------------------------------------------ a comic they cannot find, or do not want any more
+    /// They stand there with a balloon until somebody comes. `ignored`: nobody did.
+    private func wait(for n: Need, _ icon: Icon, ignored: @escaping () -> Void) {
+        script.call { [unowned self] in
+            need = n; needed = world.time; attended = false; world.sound(.pop)
+            game.hello(returning ? .back : .find)
+            var next: Float = 0
+            script.add { [unowned self] dt in
+                if attended, !game.helps(id) { attended = false }          // John had something else to do
+                if !attended { bubble = Bubble(icon: icon, until: world.time + 0.3, born: bubble?.icon == icon ? bubble!.born : world.time) }
+                next -= dt
+                if next <= 0, !attended, stand == .idle { next = .random(in: 3.5...6); set(.ask) }
+                if attended, act == .ask { set(.idle) }
+                return need == nil || (!attended && world.time - (needed ?? 0) > maxWait * 0.8)
+            }
+            script.call { [unowned self] in
+                guard need != nil else { return }
+                game.jobs.removeAll { $0 == .find(id) || $0 == .check(id) }
+                need = nil; needed = nil; score -= 2; game.today.count("unhelped")
+                say(.angry, 2, alert: true); world.sound(.bad)
+                ignored()
+            }
+        }
+    }
+    private func seek() {
+        lookFor = false
+        let there = game.openKinds.filter { game.comicsAt($0.bay).count > 2 }
+        guard let k = game.call({ $0.kind.map(there.contains) ?? false })?.kind ?? there.randomElement() else { return grab() }          // from the shelf John has not been at
+        let x = Comic.all.filter { $0.kind == k }.randomElement()!
+        play(.shrug)
+        script.call { [unowned self] in let f = game.bayFront(bay); go(f.x + 42, f.y + 5, 45); script.call { [unowned self] in bay = -1 } }
+        wait(for: .comic(x), .search) { [unowned self] in play(.shrug); tries = 1; if Bool.random() { leave() } else { browse() } }
+    }
+    /// John found it.
+    func received(_ x: Comic) {
+        need = nil; needed = nil; attended = false; brought = true; helped = 2; tries = 1
+        script.clear()
+        kind = x.kind; count = 1; score += 2.8; fig.look.cover = x.kind.color; fig.held = .comic; stand = .comicIdle; set(.comicIdle)
+        say(.love, 2); world.sound(.good); world.spark(V3(pos.x, pos.y, 58), 10, [0xcf3f33, 0xe58aa0, 0xffd84a], up: 40, out: 22)
+        script.wait(0.9)
+        script.call { [unowned self] in oneMore() }
+    }
+    func soldOut() {
+        need = nil; needed = nil; attended = false; tries = 1; score -= 1.2
+        script.clear(); set(.idle)
+        say(.soso, 1.8); script.wait(0.8); browse()
+    }
+    /// They come only for this, and keep away from the line.
+    private func bringBack() {
+        fig.held = .comic; stand = .comicIdle; set(.comicIdle)
+        let r = Return.make(for: id, kinds: game.openKinds, level: game.level), busy = game.queueSpots + game.queueSpots2
+        fig.look.cover = r.comic.kind.color
+        let p = game.call().flatMap(game.room(at:)) ?? world.scene.open(near: V2(138, 200)) { a in !busy.contains { simd_distance($0, a) < 26 } }
+        go(p.x, p.y, 45); face(45)
+        wait(for: .back(r), .giveBack) { [unowned self] in leave() }
+    }
+    /// What John said about their comic.
+    func returned(_ r: Return, refund: Bool) {
+        let good = r.fault == nil
+        need = nil; needed = nil; attended = false
+        script.clear(); set(stand)
+        score = refund ? 7.6 : good ? 0.5 : 4.6
+        if refund { fig.held = .none; stand = .idle; set(.idle); say(.happy, 2) } else if good || Float.random(in: 0..<1) < 0.25 { say(.angry, 2.2, alert: true); if !good { score -= 1.6 } } else { say(.sorry, 2) }
+        script.wait(1.1)
+        script.call { [unowned self] in
+            guard refund, good, Bool.random() else { return leave() }
+            role = .guest; browse()                                    // and now something else
         }
     }
 
@@ -414,6 +516,7 @@ final class Customer: Person {
     private func admire() {
         script.call { [unowned self] in bay = -1; let f = game.figurePlace(); go(f.x, f.y, f.z); face(f.z); hold(.browse, Float.random(in: 2...3.5)) }
         script.call { [unowned self] in
+            game.does(.figures)
             guard game.takeFigure() else {
                 say(.none, 2); score -= 1; world.sound(.bad)
                 if tries == 0 { game.emptyShelf(self) }

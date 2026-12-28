@@ -31,6 +31,8 @@ struct Save: Codable {
     var buzz: Float = 0                            // how much people talk about the store. It fades a little every day
     var aim: Aim?, aims = 0                        // the small goal of the day, and how many in a row
     var events: [String] = []                      // what happened in the last days, so nothing comes twice
+    var picks: [String] = []                       // what the shop offers. Empty: everything. Otherwise it begins with "-"
+    var diary: [DayLog] = []                       // the last two weeks, for the director
 }
 extension Save {
     private enum Old: String, CodingKey { case skills, points }
@@ -44,7 +46,7 @@ extension Save {
         get(.seasonIndex, &seasonIndex); get(.seasonDay, &seasonDay); get(.dirt, &dirt); get(.served, &served); get(.best, &best); get(.bestStreak, &bestStreak); get(.sound, &sound)
         get(.layout, &layout); get(.figures, &figures); get(.shown, &shown); get(.figureOrder, &figureOrder); get(.island, &island); get(.testing, &testing); get(.back, &back); get(.caught, &caught)
         get(.team, &team); get(.resting, &resting); get(.wear, &wear); get(.broken, &broken); get(.cat, &cat); get(.can, &can); get(.nextShow, &nextShow); get(.shows, &shows); get(.looks, &looks); get(.look, &look)
-        get(.pages, &pages); get(.told, &told); get(.rare, &rare); get(.parcels, &parcels); get(.buzz, &buzz); get(.aims, &aims); get(.events, &events)
+        get(.pages, &pages); get(.told, &told); get(.rare, &rare); get(.parcels, &parcels); get(.buzz, &buzz); get(.aims, &aims); get(.events, &events); get(.picks, &picks); get(.diary, &diary)
         show = try? c.decodeIfPresent(String.self, forKey: .show); aim = try? c.decodeIfPresent(Aim.self, forKey: .aim)
         if stars["cashier"] != nil { stars["cashier"] = nil; team[Staff.mia.rawValue] = 0 }          // Mia was a piece of furniture once
         lesson = .done
@@ -72,8 +74,8 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
 
 @Observable final class Game {
     enum Phase { case title, morning, open, closing, evening, night }
-    enum Job: Equatable { case fetch(Int), shelf(Int), till, sweep(Int), answer(Int), confront(Int), door, figures, island, repair(Gadget), fix(Int), comfort(Int), pet, page(Int), use(Layout.Piece) }
-    enum Sheet: Equatable { case question(Question), rude(Int), watch(Int), chapter(Int), shop, gift(Gadget), card(Letter) }
+    enum Job: Equatable { case fetch(Int), shelf(Int), till, sweep(Int), answer(Int), confront(Int), door, figures, island, repair(Gadget), fix(Int), comfort(Int), pet, page(Int), use(Layout.Piece), tidy(Int), find(Int), check(Int) }
+    enum Sheet: Equatable { case question(Question), rude(Int), watch(Int), chapter(Int), shop, gift(Gadget), card(Letter), check(Return) }
 
     // what the screen shows
     var phase = Phase.title
@@ -102,6 +104,9 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     @ObservationIgnored var plans: [Happening] = []                     // what else will happen today
     @ObservationIgnored var lastPlan: Float = -99
     @ObservationIgnored var mess: Float = 0
+    @ObservationIgnored var strays: [Stray] = []                    // comics that customers did not put back
+    @ObservationIgnored var carried: [Int: Kind] = [:]              // and those in the hands of John and his team
+    @ObservationIgnored var lastReturn: Float = -99
     @ObservationIgnored var stockUsers: Set<Int> = []               // who is in the back room
     @ObservationIgnored var once: Set<String> = []                  // things that work once a day
     @ObservationIgnored var copies = 0
@@ -141,6 +146,14 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     @ObservationIgnored var waking = false                  // John comes down the stairs, nobody sent him
     @ObservationIgnored var strolling = false                    // and has a look at his store
     @ObservationIgnored var autopilot = false
+    #if DEBUG
+    @ObservationIgnored var slowness: Float = 0          // test runs with a player who needs time to think
+    @ObservationIgnored var lastThought: Float = 0
+    @ObservationIgnored var frames: [[Float]] = [[], []]          // see timeFrame
+    @ObservationIgnored var lastFrame = 0.0
+    @ObservationIgnored var directCost: [Float] = []
+    @ObservationIgnored var lateFrames: [[Double]] = []
+    #endif
     @ObservationIgnored var speedUp: Float = 1
     @ObservationIgnored var haptic: (Bool) -> Void = { _ in }
     @ObservationIgnored let file: URL?
@@ -155,6 +168,16 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     var flow = Flow()
     var planning = false                        // the floor plan is open
     var tester = false                          // the tester menu is open
+    var choosing = false                        // the director looks for something John could buy
+    var directorSays = ""                       // only for the tester menu
+    @ObservationIgnored let director = Director()
+    @ObservationIgnored var habits = Habits()                     // what gets too little attention. See Habits.swift
+    @ObservationIgnored var today = DayLog()
+    @ObservationIgnored var pulse: [(t: Float, money: Int, xp: Int)] = []          // income and XP, every five seconds
+    @ObservationIgnored var lostLately = 0
+    @ObservationIgnored var lostBefore = 0
+    @ObservationIgnored var lostNow = 0
+    @ObservationIgnored var lastSecond = 0
     @ObservationIgnored var islandFronts: [V3] = []
     @ObservationIgnored var islandTurn = 0
     @ObservationIgnored var tableFront: V3?
@@ -188,7 +211,10 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     func save() {
         s.shelves = world.scene.comics
         s.dirt = world.decals.map { [$0.p.x, $0.p.y, Float($0.kind)] }
+        let out = strays.map(\.kind) + carried.values          // in the saved game, what lies around is back in its box
+        for k in out { s.inventory[k.rawValue] += 1 }
         write()
+        for k in out { s.inventory[k.rawValue] -= 1 }
     }
     /// Writes the numbers as they are, without a look at the store on the screen.
     func write() {
@@ -239,7 +265,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     var atTill2: Bool { owns(.till2) && simd_distance(john.pos, counter(1).stand) < 4 && !john.moving }
     /// The next thing to save for: the cheapest one in the shop, or the first one that comes.
     var goal: (gadget: Gadget, step: Gadget.Step)? {
-        let all = Gadget.allCases.compactMap { g in g.next(after: has(g)).map { (gadget: g, step: $0) } }
+        let every = Gadget.allCases.compactMap { g in g.next(after: has(g)).map { (gadget: g, step: $0) } }, all = every.filter { $0.step.level > level || offered(.gadget($0.gadget)) }
         return all.filter { $0.step.level <= level }.min { $0.step.price < $1.step.price } ?? all.min { ($0.step.level, $0.step.price) < ($1.step.level, $1.step.price) }
     }
     func canBuy(_ g: Gadget) -> Bool { g.next(after: has(g)).map { $0.level <= level && s.cash - orderCost >= $0.price } ?? false }
@@ -257,7 +283,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     }
     func buy(_ g: Gadget) {
         guard canBuy(g), let q = g.next(after: has(g)) else { haptic(false); return }
-        s.cash -= q.price
+        s.cash -= q.price; note(bought: q.name); s.picks.removeAll { $0 == Offer.gadget(g).key }
         world.sound(.coin)
         putOn(g, q)
     }
@@ -297,6 +323,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         for b in Gadget.allCases { if let r = bots[b] { run(r, dt) } }
         if let kitty { purr(kitty, dt) }
         if phase == .open || phase == .closing { happenings(calm) }
+        direct(calm)
         mend(dt)
         climate(calm)
         world.showTips(balloons(), dt)
@@ -337,15 +364,15 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
                 s.cash -= n
                 if s.cash < 0 { s.cash = 0; powerCut() }
             }
-            nextGuest -= step
+            nextGuest -= step * (directed ? director.flow : 1)
+            if directed { director.expected += step / 60 * perMinute }
             if nextGuest <= 0 {
-                let crowd: Float = rushT > 0 ? 2.3 : dayPart < 0.2 && s.day > 1 ? 0.85 : dayPart > 0.5 && dayPart < 0.85 ? 1.2 : 1, perMinute = Plan.perMinute(level) * crowd * (1 + 0.025 * Float(s.layout.wall + s.layout.back) + 0.04 * Float(stars(.figureRoom) + 2 * stars(.hall))) * talk * (crowded > 0 ? 1.8 : 1)          // a bigger store is easier to see
                 nextGuest = 60 / perMinute * Float.random(in: 0.6...1.4)
                 if world.people.lazy.filter({ $0 is Customer || $0.leader is Customer }).count < Plan.guests(level) - 1 + (s.layout.wall + 1) / 2 + s.layout.back / 3 + s.layout.built.count { arrive() }
             }
             if dayPart > 0.3, let i = s.back.firstIndex(where: { $0 <= s.day }) { s.back.remove(at: i); let c = arrive(sorry: true); show("\(c.sort.name) from the other day is back.") }
-            if !rushed, dayPart > 0.52, level > 1 { rushed = true; rushT = Plan.rushLength; nextGuest = 0.1; show("Rush hour! Every tip counts double."); world.sound(.rush); haptic(false) }
-            if rushT > 0 { rushT -= dt }
+            if !directed, !rushed, dayPart > 0.52, level > 1 { startRush() }
+            if rushT > 0 { rushT -= dt; director.rushLeft -= dt }
             let left = max(0, Int(rushT.rounded(.up)))
             if left != rush { rush = left }
             if clock >= Plan.dayLength(s.day) { closeUp() }
@@ -369,7 +396,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     @discardableResult func arrive(sorry: Bool = false, alone: Bool = false) -> Customer {
         var odds: [Customer.Sort] = [.student, .student, .collector, .skater, .office]
         if level >= 5, !sorry, !alone { odds.append(.parent) }
-        let e = exits.randomElement()!, c = Customer(self, odds.randomElement()!, at: e)
+        let e = exits.randomElement()!, c = Customer(self, (directed && !sorry ? director.draw(Customer.Sort.allCases.filter(odds.contains)) : nil) ?? odds.randomElement()!, at: e)
         c.fade = 0
         if let day = showToday, Float.random(in: 0..<1) < 0.62 { c.fig.look = Cast.costume(c.fig.look, day) }
         world.people.append(c)
@@ -388,6 +415,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
             if !busy { if r < 0.075 { c.thief = true } else if r < 0.145 { c.nervous = true } }
         }
         if comfort < -0.8, Float.random(in: 0..<1) < 0.4 { c.feels = temp > 20 ? .hot : .cold }
+        note(visit: c); director.sent += 1
         c.visit()
         return c
     }
@@ -415,9 +443,10 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         // the hungry bin gets some of it
         if owns(.can), s.can < canRoom, Float.random(in: 0..<1) < 0.3 + 0.12 * Float(stars(.can)) { return feedCan() }
         if kind != nil { let q = p + V2(Float.random(in: -14...14), Float.random(in: -14...14)); if world.scene.isFree(at: q), world.scene.isFree(at: q + V2(-14, 0)) { world.addDirt(at: q, kind); return } }
-        for _ in 0..<20 { let e = world.scene.layout.edge, q = V2(Float.random(in: 64...max(214, e - 10)), Float.random(in: 40...262)); if world.scene.isFree(at: q), world.scene.isFree(at: q + V2(-14, 0)), q.x < e - 8 || q.y > 214 { world.addDirt(at: q, kind); return } }
+        let far = Bool.random() ? call().flatMap(room(at:)) : nil          // where John has not been
+        for i in 0..<20 { let e = world.scene.layout.edge, q = i < 8 && far != nil ? far! + V2(.random(in: -20...20), .random(in: -20...20)) : V2(Float.random(in: 64...max(214, e - 10)), Float.random(in: 40...262)); if world.scene.isFree(at: q), world.scene.isFree(at: q + V2(-14, 0)), q.x < e - 8 || q.y > 214 { world.addDirt(at: q, kind); return } }
     }
-    func emptyShelf(_ c: Customer) { report.lost += 1; capture("empty", 2.2, c.pos, ["Nothing left on the shelf.", "An empty shelf. Again.", "\(c.sort.name) came for \(c.kind.name.lowercased()). There was none."].randomElement()!, "?!") }
+    func emptyShelf(_ c: Customer) { report.lost += 1; today.empty += 1; c.missed = true; capture("empty", 2.2, c.pos, ["Nothing left on the shelf.", "An empty shelf. Again.", "\(c.sort.name) came for \(c.kind.name.lowercased()). There was none."].randomElement()!, "?!") }
     // ------------------------------------------------------------------ action figures
     func takeFigure() -> Bool { guard s.shown > 0 else { return false }; s.shown -= 1; showFigures(); return true }
     func returnFigure() { if s.shown < figureRoom { s.shown += 1; showFigures() } else { s.figures += 1 } }
@@ -459,12 +488,12 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         report.jams += 1
         capture("jam", 3 + Float(min(6, report.jams)) * 0.2, c.pos, "Nobody gets through here.", "AFTER YOU. NO, YOU.")
     }
-    func gaveUp(_ c: Customer) { report.lost += 1; capture("gaveup", 4, c.pos, "\(c.sort.name) waited too long and left.", "FORGET IT!") }
+    func gaveUp(_ c: Customer) { report.lost += 1; today.waits.append(Int(world.time - (c.since ?? world.time))); capture("gaveup", 4, c.pos, "\(c.sort.name) waited too long and left.", "FORGET IT!") }
 
     /// Every customer leaves with a satisfaction from 0 to 10, and that number is the XP.
     func scored(_ c: Customer) {
         let dirt = Float(world.decals.count)
-        var v = c.score + (dirt == 0 ? 0.7 : -min(2.4, dirt * 0.55)) + comfort + (isOn(.music) ? 0.4 : 0) + (s.cat ? 0.3 : 0) + (has(.suit) > 0 ? 0.3 : 0) + (dark ? -1 : 0)
+        var v = c.score + (dirt == 0 ? 0.7 : -min(2.4, dirt * 0.55)) + comfort + (isOn(.music) ? 0.4 : 0) + (s.cat ? 0.3 : 0) + (has(.suit) > 0 ? 0.3 : 0) + (dark ? -1 : 0) - min(0.8, Float(strays.count) * 0.25)
         v = clamp(v.rounded(), 0, 10)
         let n = Int(v)
         report.xp += n; s.served += 1
@@ -498,7 +527,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         guard let i = world.coins.firstIndex(where: { $0.id == id && $0.taken < 0 }) else { return }
         let c = world.coins[i]
         world.coins[i].taken = 0; world.coins[i].pull = !tapped
-        s.cash += c.value; report.tips += c.value; progress(.tips, c.value)
+        s.cash += c.value; report.tips += c.value; progress(.tips, c.value); today.coins += 1
         chain = world.time - lastCoin < 1.4 ? min(7, chain + 1) : 0; lastCoin = world.time
         world.sound(.chime(chain))
         if tapped { haptic(true) }
@@ -546,7 +575,8 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         case .fix(let i): return trouble.first { $0.id == i }?.p
         case .page(let i): return world.things.first { $0.tag == i }?.p
         case .use(let p): return p == .till2 ? counter(1).stand : fronts[p].map { V2($0.x, $0.y) }
-        case .answer, .confront, .comfort, .pet: return nil
+        case .tidy(let i): return strays.first { $0.id == i }?.thing.p
+        case .answer, .confront, .comfort, .pet, .find, .check: return nil
         }
     }
     func add(_ j: Job) {
@@ -570,6 +600,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         if autopilot { autoThink() }
     }
     func start(_ j: Job) {
+        note(j)
         switch j {
         case .shelf(let b): fill(b)
         case .fetch(let k): fetch(Kind(rawValue: k)!, boxSize); finish()
@@ -586,6 +617,9 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         case .use(let p): use(p, by: john)
         case .answer(let i): answer(i)
         case .confront(let i): confront(i)
+        case .tidy(let i): tidy(i, by: john)
+        case .find(let i): find(i, by: john)
+        case .check(let i): check(i)
         case .figures: fillFigures()
         case .island: fillIsland()
         case .door:
@@ -834,7 +868,8 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         let g = q.grade(comic)
         john.fig.held = .none
         john.play(.talk)
-        c.answered(comic, g)
+        c.answered(comic, g); c.helped = g
+        if g == 2 { today.right += 1 } else if g == 0 { today.wrong += 1 }
         if g == 2 { progress(.answer) }
         if g == 2 { capture("answer", 3.6, (john.pos + c.pos) / 2, "\"\(q.text)\" John knew just the one.", "PERFECT!") }
         else if g == 0 { capture("answer", 2.6, (john.pos + c.pos) / 2, "\"\(q.text)\" John got it wrong.", "HMM...") }
@@ -916,6 +951,8 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         let o = counter(c.desk)
         p.turn(o.yaw)
         c.ready = false; c.served = 1
+        today.waits.append(Int(world.time - (c.since ?? world.time)))
+        if p === john { note("served a customer", "at the checkout") }
         p.script.until { c.served == 2 }
         p.script.call { p.bar = 0 }
         let rate: Float = [1, 1.8, 2.5, 3.6][has(.scanner)], gun = has(.scanner) > 0
@@ -989,6 +1026,7 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
     /// Whatever John was doing, his hands are empty now.
     func putAway() {
         if let left = box { returnToStock(left.kind, left.n) }
+        collectStrays()
         s.figures += toyBox; toyBox = 0
         for k in mixed { s.inventory[k] += 1 }; mixed = []
         box = nil; current = nil; starter = nil
@@ -1051,9 +1089,11 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         jobs = []; rush = 0; rushT = 0
         if s.lesson < .level || s.lesson == .shop { s.lesson = .done }
         dayEnds()
+        collectStrays()
         goHome()
         if moments.count < 4 { let q = report; phase = .closing; capture("quiet", 0.5, john.pos, "John counted the money. $\(q.sales) today.", nil); phase = .evening }
         s.order = suggestedOrder(); s.figureOrder = suggestedFigures()
+        chooseOffers()
         save()
         eveningCard()
     }
@@ -1083,23 +1123,25 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         guard next <= f.most, level >= f.level, s.cash - orderCost >= f.price(star: next) else { return }
         let before = s.layout
         s.cash -= f.price(star: next); s.stars[f.rawValue] = next
+        let offers = s.picks; s.picks.removeAll { $0 == Offer.feature(f).key }
         if f == .space { s.layout.wall = wallMost }                    // John pushes it all the way. The plan can take it back
         if f == .space2 { let l = s.layout.pulled(to: backMost); if problem(with: l) == nil { s.layout = l } }
         if f.room != nil, next == 1 {
             buildRooms()
             if problem(with: s.layout) != nil { tidyAll() }
             if problem(with: s.layout) != nil {
-                s.cash += f.price(star: next); s.stars[f.rawValue] = nil; s.layout = before; haptic(false); world.sound(.bad)
+                s.cash += f.price(star: next); s.stars[f.rawValue] = nil; s.layout = before; s.picks = offers; haptic(false); world.sound(.bad)
                 return show("No way in for that room. Move the checkout or the bin first.")
             }
         }
         if f == .figureRoom, next == 2, !findPlace(for: .giant) { tidyAll() }
         if let p = f.piece, next == 1, f.level >= Feature.space.level || f == .can || problem(with: s.layout) != nil, !findPlace(for: p), !refit(p) {
             // nothing fits any more: the money comes back
-            s.cash += f.price(star: next); s.stars[f.rawValue] = nil; s.layout = before
+            s.cash += f.price(star: next); s.stars[f.rawValue] = nil; s.layout = before; s.picks = offers
             haptic(false); world.sound(.bad)
             return show("No room for that. Move something, or make the store bigger.")
         }
+        note(bought: f.name)
         if f == .figures, next == 1 { s.figures += 4 }                 // the first ones come with the shelf
         world.sound(.coin); haptic(false)
         furnish()
@@ -1289,12 +1331,14 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         if let c = guests.first(where: { $0.rude != nil }) { j = .confront(c.id) }
         else if let c = suspect { j = .confront(c.id) }
         else if let c = guests.first(where: { $0.asking != nil && !$0.attended }) { j = .answer(c.id) }
+        else if let c = guests.first(where: { $0.need != nil && !$0.attended && !claimed($0.wants!) }) { j = c.wants }
         else if let q = trouble.first(where: { $0.kind == .fuse }) ?? trouble.first(where: { $0.kind == .pile && !claimed(.fix($0.id)) }) { j = .fix(q.id) }
         else if let k = world.people.lazy.compactMap({ $0 as? Pupil }).first(where: { $0.lost && !$0.found && !claimed(.comfort($0.id)) }) { j = .comfort(k.id) }
         else if silly == nil, let g = Gadget.allCases.first(where: { s.broken.contains($0.rawValue) && !claimed(.repair($0)) }) { j = .repair(g) }
         else if silly == nil, let q = trouble.first(where: { !claimed(.fix($0.id)) }) { j = .fix(q.id) }
         else if silly == nil, seller != nil { j = .use(.desk) }
         else if silly == nil, clerk(0) == nil, !atTill, line.contains(where: { $0.ready && $0.served == 0 }) { j = .till }
+        else if silly == nil, strays.count > 2 || (current == nil && jobs.isEmpty), let x = strays.first(where: { !claimed(.tidy($0.id)) }) { j = .tidy(x.id) }
         return j.flatMap { claimed($0) ? nil : $0 }
     }
     func followHint() { if let j = urgent { add(j) } }
@@ -1313,11 +1357,13 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
             if world.people.contains(where: { ($0 as? Customer)?.rude != nil }) { h = "Someone is being rude. Tap them." }
             else if let c = suspect { h = c.signs.contains(.door) ? "They go to the door. Stop them?" : c.signs.contains(.stash) || c.signs.contains(.phone) ? "Something went into a bag. Did you see what?" : "Someone looks around a lot. Watch what they do." }
             else if world.people.contains(where: { let c = $0 as? Customer; return c?.asking != nil && c?.attended == false }) { h = "Someone has a question. Tap them." }
+            else if let c = world.people.lazy.compactMap({ $0 as? Customer }).first(where: { $0.need != nil && !$0.attended }) { h = c.returning ? "Somebody brings a comic back. Tap them." : "Somebody cannot find a comic. Tap them." }
             else if let more = moreHints() { h = more }
             else if clerk(0) == nil, line.contains(where: { $0.ready && $0.served == 0 }), !atTill { h = "Someone wants to pay. Tap the checkout." }
             else if openBays.contains(where: { comicsAt($0).count < 4 }) { h = openBays.contains(where: { comicsAt($0).count < 4 && s.inventory[Kind.at(bay: $0).rawValue] > 0 }) ? "A shelf is almost empty. Tap it." : "Sold out. Order more tonight." }
             else if temp > 27.5, level >= Feature.ac.level { h = owns(.ac) ? isOn(.ac) ? "It is hot today." : "It is too hot. Switch on the AC." : "It is too hot in here. An AC would help." }
             else if temp < 15.5, level >= Feature.heater.level { h = owns(.heater) ? isOn(.heater) ? "It is cold today." : "It is too cold. Switch on the heater." : "It is cold in here. A heater would help." }
+            else if strays.count > 2 || (!strays.isEmpty && current == nil && jobs.isEmpty) { h = strays.count > 1 ? "Comics lie on the floor. Tap one." : "A comic lies on the floor. Tap it." }
             else if report.jams > 2 { h = "People get stuck. Move something tonight." }
             else { h = "" }
         }
@@ -1333,10 +1379,10 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         if let c = world.coins.filter({ $0.taken < 0 }).map({ c in (c, simd_length(V2(col - sc.col(c.p.x, c.p.y), row + 6 - sc.row(c.p.x, c.p.y, c.p.z)))) }).filter({ $0.1 < max(18, reach * 0.8) }).min(by: { $0.1 < $1.1 }) { return collect(c.0.id, tapped: true) }
         var best: (Float, Job)?, near: (Float, Job)?                    // right on somebody, or only close to them
         for p in world.people {
-            guard let c = p as? Customer, c.asking != nil || c.rude != nil || c.suspicious else { continue }
+            guard let c = p as? Customer, let j = c.wants else { continue }
             let dx = abs(col - sc.col(c.pos.x, c.pos.y)), dy = sc.row(c.pos.x, c.pos.y, 0) - row, far = simd_length(V2(dx, max(0, abs(dy - 37) - 37)))
-            if far < reach, near == nil || far < near!.0 { near = (far, c.asking != nil ? .answer(c.id) : .confront(c.id)) }
-            if dx < max(17, reach * 0.62), dy > -8, dy < 82 { let j: Job = c.asking != nil ? .answer(c.id) : .confront(c.id); if best == nil || dx < best!.0 { best = (dx, j) } }
+            if far < reach, near == nil || far < near!.0 { near = (far, j) }
+            if dx < max(17, reach * 0.62), dy > -8, dy < 82 { if best == nil || dx < best!.0 { best = (dx, j) } }
         }
         if best == nil, let j = hit(col, row, reach) { return add(j) }
         if best == nil {
@@ -1397,21 +1443,29 @@ struct Moment: Identifiable { let id = UUID(); let time: Float, weight: Float, t
         case .chapter?, .shop?: sheet = nil
         case .card(let c)?: choose(c.best)
         case .gift?: acceptGift()
-        case nil: sleep()
+        case .check(let r)?: decide(refund: r.fault == nil)
+        case nil:
+            if let o = picks.first(where: affordable) { switch o { case .gadget(let g): buy(g); case .feature(let f): buy(f); case .staff(let w): hire(w) } }
+            if phase == .evening, sheet == nil { sleep() }
         }
     }
     @ObservationIgnored var cardT: Float = 0
     #endif
     func autoThink() {
+        #if DEBUG
+        if slowness > 0 { if world.time - lastThought < slowness, phase != .morning { return }; lastThought = world.time }
+        #endif
         if let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.rude != nil && !$0.confronted }) { return jobs.append(.confront(c.id)) }
         if let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.suspicious && $0.signs.contains(.stash) }) { return jobs.append(.confront(c.id)) }
         if let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.asking != nil && !$0.attended }) { return jobs.append(.answer(c.id)) }
+        if let c = world.people.compactMap({ $0 as? Customer }).first(where: { $0.need != nil && !$0.attended && !claimed($0.wants!) }) { return jobs.append(c.wants!) }
         if clerk(0) == nil, line.contains(where: { $0.ready }), !atTill { return jobs.append(.till) }
         if let j = autoMore() { return jobs.append(j) }
         let low = openBays.filter { !working($0) && comicsAt($0).count < 9 && s.inventory[Kind.at(bay: $0).rawValue] > 0 }.min { comicsAt($0).count < comicsAt($1).count }
         if let low, line.isEmpty || comicsAt(low).count < 3 { return jobs.append(.shelf(low)) }
         if owns(.figures), s.figures > 0, s.shown < figureRoom - 2, line.isEmpty, !claimed(.figures) { return jobs.append(.figures) }
         if owns(.island), s.island.count < islandRoom - 5, line.isEmpty, !claimed(.island), openKinds.reduce(0, { $0 + s.inventory[$1.rawValue] }) > 14 { return jobs.append(.island) }
+        if let x = strays.first(where: { !claimed(.tidy($0.id)) }) { return jobs.append(.tidy(x.id)) }
         if let d = world.decals.first(where: { $0.kind != 6 && !claimed(.sweep($0.id)) }) { return jobs.append(.sweep(d.id)) }
         if !atTill, clerk(0) == nil { return jobs.append(.till) }
         if phase == .morning { return jobs.append(.door) }

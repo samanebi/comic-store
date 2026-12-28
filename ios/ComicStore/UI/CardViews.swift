@@ -77,6 +77,38 @@ struct LetterCard: View {
     }
 }
 
+/// A comic comes back. The player turns it over, looks inside and decides.
+struct ReturnCard: View {
+    let game: Game, r: Return
+    @Environment(\.verticalSizeClass) private var tall
+    @State private var side = Return.Side.front
+    var body: some View {
+        VStack {
+            Spacer()
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(alignment: .top, spacing: 14) {
+                    PixelImage(key: "back\(r.who)-\(side.rawValue)", size: tall == .compact ? 3.4 : 4.6) { .returned(r, side) }
+                        .id(side).transition(.asymmetric(insertion: .scale(scale: 0.2, anchor: .center).combined(with: .opacity), removal: .identity))
+                        .accessibilityHidden(false).accessibilityLabel("\(side.name) of \(r.comic.title): \(r.side == side ? r.fault?.words ?? "no damage" : "no damage")")
+                    VStack(alignment: .leading, spacing: 9) {
+                        Text("\u{201C}I don't want it any more. Can I have my $\(r.price) back?\u{201D}").font(.body(18, .heavy)).fixedSize(horizontal: false, vertical: true)
+                        Text(game.has(.specs) > 0 ? "The Spy specs: the \(r.clean.name.lowercased()) is fine." : r.sticker ? "Is it as good as new? A price sticker is no damage." : "Is it as good as new? Look at every side.").font(.body(15, .medium)).fixedSize(horizontal: false, vertical: true)
+                        let row = tall == .compact ? AnyLayout(HStackLayout(spacing: 7)) : AnyLayout(VStackLayout(spacing: 7))
+                        row { ForEach(Return.Side.allCases, id: \.self) { x in
+                            Button(x.name) { game.world.sound(.page); withAnimation(.spring(duration: 0.26, bounce: 0.2)) { side = x } }.buttonStyle(ChunkyButton(fill: side == x ? Paint.gold : Paint.paper, wide: true, size: 15)).accessibilityAddTraits(side == x ? .isSelected : [])
+                        } }
+                    }
+                }
+                HStack(spacing: 10) {
+                    Button("Give $\(r.price) back") { game.decide(refund: true) }.buttonStyle(ChunkyButton(fill: Paint.green, text: .white, wide: true))
+                    Button("It is damaged") { game.decide(refund: false) }.buttonStyle(ChunkyButton(fill: Paint.red, text: .white, wide: true))
+                }
+            }
+            .foregroundStyle(Paint.navy).padding(14).card(Paint.wall, radius: 12).frame(maxWidth: 520).padding(.horizontal, 12).padding(.bottom, 10)
+        }
+    }
+}
+
 /// The small goal of the day.
 struct AimChip: View {
     let aim: Aim

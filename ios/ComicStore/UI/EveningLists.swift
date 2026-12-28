@@ -7,7 +7,7 @@ struct TeamList: View {
         let next = Staff.allCases.filter { !game.hired($0) && $0.level > game.level }.map(\.level).sorted().prefix(2).last ?? 0
         VStack(spacing: 10) {
             HStack { Text("Wages").font(.body(16, .medium)); Spacer(); Text("$\(Int(game.wages.rounded())) a minute").font(.body(16, .heavy)).monospacedDigit() }.foregroundStyle(Paint.navy).padding(.horizontal, 4)
-            ForEach(Staff.allCases.filter { game.hired($0) || $0.level <= max(game.level, next) }.sorted { (game.hired($0) ? 1 : 0, $0.level) < (game.hired($1) ? 1 : 0, $1.level) }) { w in row(w) }
+            ForEach(Staff.allCases.filter { game.hired($0) || ($0.level <= max(game.level, next) && ($0.level > game.level || game.offered(.staff($0)))) }.sorted { (game.hired($0) ? 1 : 0, $0.level) < (game.hired($1) ? 1 : 0, $1.level) }) { w in row(w) }
         }
     }
     @ViewBuilder private func row(_ w: Staff) -> some View {

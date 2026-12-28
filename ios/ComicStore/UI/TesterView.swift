@@ -62,6 +62,7 @@ struct TesterView: View {
                             Text("Somebody comes in").font(.body(14, .medium)).padding(.top, 2)
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 92), spacing: 6)], spacing: 6) { ForEach(Game.Role.allCases, id: \.self) { r in small(r.rawValue) { game.invite(r); game.tester = false } } }.disabled(game.phase != .open && game.phase != .morning)
                         }
+                        group("The director says") { Text(!Brain.shared.ready ? "No model. The game runs with its old rules." : game.directorSays.isEmpty ? "Nothing yet. It speaks every five seconds while the store is open, from level 2." : game.directorSays).font(.body(13, .medium)).fixedSize(horizontal: false, vertical: true) }
                         group("Something happens") {
                             LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 6)], spacing: 6) { ForEach(Special.allCases, id: \.self) { x in small(x.name) { game.tester = false; game.happenNow(x) } } }.disabled(game.phase != .open && game.phase != .morning)
                             let robots = Gadget.allCases.filter { $0.isRobot && game.has($0) > 0 }
@@ -69,6 +70,8 @@ struct TesterView: View {
                                 Text("A robot goes crazy").font(.body(14, .medium)).padding(.top, 2)
                                 LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 6)], spacing: 6) { ForEach(robots) { g in small(g.steps[0].name) { game.tester = false; game.breakNow(g) } } }.disabled(game.phase != .open && game.phase != .morning)
                             }
+                            Text("Small jobs").font(.body(14, .medium)).padding(.top, 2)
+                            LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 6)], spacing: 6) { ForEach(Chore.allCases, id: \.self) { c in small(c.name) { game.tester = false; game.choreNow(c) } } }.disabled(game.phase != .open && game.phase != .morning)
                             small("A torn page on the floor") { game.pageNow(); game.tester = false }.disabled(game.phase == .evening || game.phase == .night)
                         }
                         group("Theme of today") { LazyVGrid(columns: [GridItem(.adaptive(minimum: 112), spacing: 6)], spacing: 6) { ForEach(Style.allCases) { x in small(x.name, on: (game.showToday ?? .home) == x) { game.dress(x) } } } }

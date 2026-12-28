@@ -53,7 +53,7 @@ struct GadgetList: View {
     let game: Game
     private var order: [Gadget] {
         func rank(_ g: Gadget) -> (Int, Int) { g.next(after: game.has(g)).map { $0.level <= game.level ? (0, $0.price) : (1, $0.level) } ?? (2, 0) }
-        let all = Gadget.allCases.sorted { rank($0) < rank($1) }, later = all.filter { rank($0).0 == 1 }.prefix(3).map { rank($0).1 }.last ?? 0
+        let all = Gadget.allCases.filter { game.has($0) > 0 || rank($0).0 != 0 || game.offered(.gadget($0)) }.sorted { rank($0) < rank($1) }, later = all.filter { rank($0).0 == 1 }.prefix(3).map { rank($0).1 }.last ?? 0
         return all.filter { rank($0).0 != 1 || rank($0).1 <= later }          // only what comes soon
     }
     var body: some View {
@@ -72,7 +72,8 @@ struct GadgetList: View {
             }
             Spacer(minLength: 4)
             if let q {
-                if open {
+                if open, !game.offered(.gadget(g)) { Text("Another\nday").font(.body(13, .heavy)).multilineTextAlignment(.trailing) }
+                else if open {
                     Button("$\(q.price)") { game.buy(g); if game.phase != .evening { game.sheet = nil } }
                         .buttonStyle(ChunkyButton(fill: Paint.gold)).disabled(!game.canBuy(g)).accessibilityLabel("Buy \(q.name) for \(q.price) dollars")
                 } else { Text("Level \(q.level)").font(.body(15, .heavy)) }

@@ -64,13 +64,17 @@ final class SoundBox {
         }
         return b
     }
+    private var quietUntil = Date.distantPast
+    /// The players start once and then only get new sounds, because starting one waits for the speaker and can fail.
+    /// The phone can stop the sound at any moment: a call, headphones that go away. Then the game goes on without it and tries again a little later.
     func play(_ s: Sound) {
-        guard let b = bank[s] else { return }
-        if !engine.isRunning { do { try engine.start() } catch { return } }
+        guard let b = bank[s], Date() > quietUntil else { return }
         let p = players[next]
         next = (next + 1) % players.count
-        p.stop()
-        p.scheduleBuffer(b)
-        p.play()
+        do {
+            if !engine.isRunning { try engine.start() }
+            if !p.isPlaying { if #available(iOS 27, *) { try p.playAudio() } else if engine.isRunning { p.play() } }
+            p.scheduleBuffer(b, at: nil, options: .interrupts)
+        } catch { quietUntil = Date().addingTimeInterval(3) }
     }
 }

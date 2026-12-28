@@ -113,6 +113,9 @@ final class StageView: UIView {
     /// Every step is as long as the picture stays on the screen, so movement is even.
     @objc private func beat(_ l: CADisplayLink) {
         #if DEBUG
+        game.timeFrame(at: l.timestamp)
+        #endif
+        #if DEBUG
         let began = CACurrentMediaTime()
         #endif
         let dt = Float(min(0.1, last == 0 ? l.duration : l.targetTimestamp - last))

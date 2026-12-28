@@ -127,10 +127,10 @@ enum Staff: String, CaseIterable, Codable, Identifiable {
         .mia: Facts(name: "Mia", job: "Cashier", level: 21, fee: 400, wage: 12, text: "Serves the checkout, so John is free.", odd: "Names every coin."),
         .gus: Facts(name: "Gus", job: "Cleaner", level: 26, fee: 500, wage: 7, text: "Sweeps, mops and empties the bin.", odd: "Whistles only sad songs."),
         .bruno: Facts(name: "Bruno", job: "Guard", level: 34, fee: 900, wage: 10, text: "Watches bags and calms rude people.", odd: "Cries at love stories."),
-        .ines: Facts(name: "Ines", job: "Comic expert", level: 42, fee: 1400, wage: 13, text: "Answers questions and knows every fake.", odd: "Reads the last page first."),
+        .ines: Facts(name: "Ines", job: "Comic expert", level: 42, fee: 1400, wage: 13, text: "Answers questions, finds comics and knows every fake.", odd: "Reads the last page first."),
         .pip: Facts(name: "Pip", job: "Mechanic", level: 48, fee: 1800, wage: 10, text: "Fixes robots, pipes, shelves and fuses.", odd: "Says good night to every robot."),
         .theo: Facts(name: "Theo", job: "Second cashier", level: 52, fee: 2000, wage: 13, text: "Runs the second checkout.", odd: "Folds every receipt into a crane."),
-        .nora: Facts(name: "Nora", job: "Stocker", level: 56, fee: 2400, wage: 12, text: "Keeps every shelf full.", odd: "Sorts by color of the hero's boots."),
+        .nora: Facts(name: "Nora", job: "Stocker", level: 56, fee: 2400, wage: 12, text: "Keeps every shelf full and puts comics back.", odd: "Sorts by color of the hero's boots."),
         .vera: Facts(name: "Vera", job: "Manager", level: 82, fee: 8000, wage: 24, text: "Does whatever nobody else is doing.", odd: "Counts everything twice. Twice.")]
     private var facts: Facts { Self.facts[self]! }
     var name: String { facts.name }

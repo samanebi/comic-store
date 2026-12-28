@@ -7,9 +7,9 @@ struct EveningView: View {
     private var tabs: [Tab] { Tab.allCases.filter { ($0 != .team || game.level >= 21) && ($0 != .events || game.level >= 12 || game.s.pages > 0) } }
     private func news(_ t: Tab) -> Bool {
         switch t {
-        case .john: Gadget.allCases.contains(where: game.canBuy)
-        case .team: Staff.allCases.contains(where: game.canHire)
-        case .build: Feature.allCases.contains { game.stars($0) == 0 && game.level >= $0.level && game.s.cash - game.orderCost >= $0.price && game.locked($0) == nil }
+        case .john: Gadget.allCases.contains { game.canBuy($0) && game.offered(.gadget($0)) }
+        case .team: Staff.allCases.contains { game.canHire($0) && game.offered(.staff($0)) }
+        case .build: Feature.allCases.contains { game.stars($0) == 0 && game.level >= $0.level && game.s.cash - game.orderCost >= $0.price && game.locked($0) == nil && game.offered(.feature($0)) }
         case .events: Style.allCases.contains(where: game.canBook)
         default: false
         }
@@ -83,6 +83,7 @@ struct ComicPage: View {
                 row("Satisfaction", String(format: "%.1f of 10", r.mood)); row("Experience", "+\(r.xp)")
             }
             .padding(14).card(drop: 2.5)
+            PickList(game: game)
         }
     }
     private func row(_ a: String, _ b: String, heavy: Bool = false) -> some View {
@@ -108,6 +109,44 @@ struct ComicPage: View {
             }
             .overlay(Rectangle().strokeBorder(Paint.navy, lineWidth: 2.5))
         }
+    }
+}
+
+/// What the director thinks would help this player most. The other lists show the same things and nothing else.
+struct PickList: View {
+    let game: Game
+    var body: some View {
+        if game.choosing { Text("John thinks about tomorrow...").font(.body(15, .medium)).foregroundStyle(Paint.navy).frame(maxWidth: .infinity, alignment: .leading) }
+        else if !game.s.picks.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("John could use").font(.body(18, .heavy)).foregroundStyle(Paint.navy).accessibilityAddTraits(.isHeader)
+                if game.picks.isEmpty { Text("That is all for tonight.").font(.body(15, .medium)).foregroundStyle(Paint.navy) }
+                ForEach(game.picks, id: \.key) { o in row(o) }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+    private func words(_ o: Game.Offer) -> (String, String) {
+        switch o {
+        case .gadget(let g): g.next(after: game.has(g)).map { ($0.name, $0.text) } ?? ("", "")
+        case .feature(let f): (game.stars(f) > 0 ? "\(f.name), star \(game.stars(f) + 1)" : f.name, f.text)
+        case .staff(let w): ("\(w.name), \(w.job.lowercased())", w.text)
+        }
+    }
+    private func buy(_ o: Game.Offer) { switch o { case .gadget(let g): game.buy(g); case .feature(let f): game.buy(f); case .staff(let w): game.hire(w) } }
+    private func row(_ o: Game.Offer) -> some View {
+        let (name, text) = words(o), price = game.price(o)
+        return HStack(spacing: 11) {
+            if case .gadget(let g) = o { GadgetPicture(gadget: g, step: game.has(g) + 1) }
+            if case .staff(let w) = o { Face(key: "staff\(w.rawValue)", look: { Figure(look: Cast.look(w), yaw: 0) }, size: 1.7) }
+            VStack(alignment: .leading, spacing: 3) {
+                Text(name).font(.body(17, .heavy))
+                Text(text).font(.body(14, .medium)).fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: 4)
+            Button("$\(price)") { buy(o) }.buttonStyle(ChunkyButton(fill: Paint.gold)).disabled(!game.affordable(o)).accessibilityLabel("Buy \(name) for \(price) dollars")
+        }
+        .foregroundStyle(Paint.navy).padding(11).card(drop: 2.5)
     }
 }
 
@@ -166,7 +205,7 @@ struct FeatureList: View {
     /// What can be bought comes first, then what comes next, then what is finished.
     private var order: [Feature] {
         func rank(_ f: Feature) -> (Int, Int) { let n = game.stars(f); return game.level < f.level || game.locked(f) != nil ? (2, f.level) : n >= f.most ? (3, f.level) : (n > 0 ? 1 : 0, f.price(star: n + 1)) }
-        let all = Feature.allCases.sorted { rank($0) < rank($1) }, last = all.filter { game.level < $0.level }.prefix(3).last?.level ?? 0
+        let all = Feature.allCases.filter { game.stars($0) > 0 || game.level < $0.level || game.locked($0) != nil || game.offered(.feature($0)) }.sorted { rank($0) < rank($1) }, last = all.filter { game.level < $0.level }.prefix(3).last?.level ?? 0
         return all.filter { $0.level <= max(game.level, last) }
     }
     var body: some View {
@@ -196,6 +235,7 @@ struct FeatureList: View {
                     if !open { Text("Level \(f.level)").font(.body(15, .heavy)) }
                     else if let first = game.locked(f) { Text("First:\n\(first.name)").font(.body(13, .heavy)).multilineTextAlignment(.trailing) }
                     else if n >= top { Text("Done").font(.body(15, .heavy)).foregroundStyle(Paint.green) }
+                    else if !game.offered(.feature(f)) { Text("Another\nday").font(.body(13, .heavy)).multilineTextAlignment(.trailing) }
                     else { Button("$\(price)") { game.buy(f) }.buttonStyle(ChunkyButton(fill: Paint.gold)).disabled(game.s.cash - game.orderCost < price).accessibilityLabel("Buy \(f.name) for \(price) dollars") }
                 }
                 .foregroundStyle(Paint.navy).padding(13).card(open ? Paint.paper : Paint.soft, drop: 2.5).opacity(open ? 1 : 0.75)
